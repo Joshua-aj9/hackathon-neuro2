@@ -63,6 +63,9 @@ def parse_args(argv=None):
     p.add_argument("--tmax", type=float, default=0.6)
     p.add_argument("--sfreq", type=float, default=64.0)
     p.add_argument("--zero-phase", action="store_true", help="offline-only filtfilt")
+    p.add_argument("--channels", default=None,
+                   help="comma-separated channel subset, e.g. 'unicorn' or Fz,C3,Cz,C4,Pz,PO7,Oz,PO8 "
+                        "(CAR is then computed over these channels only)")
     p.add_argument("--no-cache", action="store_true")
     p.add_argument("--out-dir", default=None, help="root for models/ and reports/ (default: repo)")
     p.add_argument("--synthetic", action="store_true", help="SOFTWARE TEST DATA ONLY")
@@ -155,8 +158,20 @@ def summarise(R):
 
 # --------------------------------------------------------------------------- core
 
+UNICORN_CHANNELS = ["Fz", "C3", "Cz", "C4", "Pz", "PO7", "Oz", "PO8"]   # g.tec Unicorn Hybrid Black
+
+
+def parse_channels(spec) -> list:
+    if isinstance(spec, (list, tuple)):
+        return list(spec)
+    return list(UNICORN_CHANNELS) if str(spec).strip().lower() == "unicorn" else \
+        [c.strip() for c in str(spec).split(",") if c.strip()]
+
+
 def model_version(name, args) -> str:
     align = "_ea" if getattr(args, "align", "none") == "ea" else ""
+    if getattr(args, "channels", None):
+        align += f"_ch{len(parse_channels(args.channels))}"
     if name not in ("tcn", "tcn_ens"):
         return f"eeg_alt_{name}_v1{align}"
     if (args.tcn_monitor, args.tcn_lr) == ("auroc", 3e-4):
@@ -325,7 +340,8 @@ def main(argv=None):
     out_models, out_reports = os.path.join(args.out_dir, "models"), os.path.join(args.out_dir, "reports")
     os.makedirs(out_reports, exist_ok=True)
     cfg = D.PreprocConfig(l_freq=args.l_freq, h_freq=args.h_freq, tmax=args.tmax,
-                          target_sfreq=args.sfreq, zero_phase=args.zero_phase)
+                          target_sfreq=args.sfreq, zero_phase=args.zero_phase,
+                          channels=parse_channels(args.channels) if args.channels else None)
     # P1's anti-alias guard (data_alt): checked against the real 512 Hz source even for
     # --synthetic runs, so a config that would fail on real data fails here first.
     anti_alias = D.anti_alias_report(cfg, D.SOURCE_SFREQ_HZ)
@@ -338,8 +354,14 @@ def main(argv=None):
     print(f"[train_alt] device={args.device} models={models} seeds={seeds} "
           f"synthetic={args.synthetic} out={args.out_dir}", flush=True)
 
-    es = D.synthetic_dataset(cfg=cfg) if args.synthetic else \
-        D.load_dataset(subjects, cfg, args.data_dir, use_cache=not args.no_cache)
+    if args.synthetic:
+        es = D.synthetic_dataset(cfg=cfg, n_chans=len(cfg.channels) if cfg.channels else 64)
+        if cfg.channels:
+            es.ch_names = list(cfg.channels)
+    else:
+        es = D.load_dataset(subjects, cfg, args.data_dir, use_cache=not args.no_cache)
+    if cfg.channels and list(es.ch_names) != list(cfg.channels):
+        raise RuntimeError(f"channel order {es.ch_names} != requested {cfg.channels}")
     audit = D.label_audit(es)
     with open(os.path.join(out_reports, "alt_label_audit.json"), "w") as f:
         json.dump({**audit, "notes": es.notes}, f, indent=2, default=str)
@@ -482,6 +504,11 @@ def write_p5_handover(es, results, final_name, seed, args, out_reports):
 
 def write_markdown(r, path):
     L = ["# P2 alternative decoder -- LOSO results", ""]
+    if r["preprocessing"].get("channels"):
+        ch = r["preprocessing"]["channels"]
+        L += [f"> **Channel subset: {len(ch)} channels ({', '.join(ch)}), CAR over these only.** "
+              "A separate model for the Unicorn live demo: these numbers do not replace the "
+              "64-channel results.", ""]
     if r["alignment"]["method"] != "none":
         L += [f"> **Alignment: {r['alignment']['method']}** -- {r['alignment']['note']}", ""]
     if r["synthetic"]:
