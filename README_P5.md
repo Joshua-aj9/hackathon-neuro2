@@ -14,6 +14,7 @@ Fixture numbers are meaningless: they test the code only. Never report them.
 1. Held-out predictions: one JSON line per event in the README 6.2 payload format, e.g. `reports/preds_cnn.jsonl`.
 2. The labels file used for testing: `data/processed/labels.csv` with `event_id,subject_id,label` (1 = error).
 3. If possible, the epochs as `data/processed/epochs.npz` (`X` [B,C,T], `y`, `subject`, `trial`) so P5 can run the CPU baselines on the identical events.
+4. Optional review export: `reports/preds_cnn_with_targets.csv` joins held-out CNN scores to the actual labels by `event_id` at threshold 0.5. P5 should use the separate JSONL predictions and labels CSV as its inputs; the joined CSV is for inspection only.
 
 ## Files
 | file | what |
