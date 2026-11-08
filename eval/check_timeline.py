@@ -17,6 +17,10 @@ Checks per record ("not before" = equal times are allowed):
   3. decision is not before the epoch ends             (decoder cannot use an unfinished epoch)
   4. revision is not before the decision               (revision follows the policy decision)
   5. a revision only exists when policy_action == "review"
+  6. no other participant response falls inside the EEG epoch [epoch_start, epoch_end) or before onset:
+       *_elapsed_ms                 ms since stimulus onset (e.g. P3's noticed_response_elapsed_ms)
+       *_response_ms, *_time_ms     absolute times on the same monotonic ms clock as stimulus_onset_ms
+     (rating/decision/revision times are covered by checks 2-4 and not repeated here)
 Checks whose time points are missing are skipped and counted, never silently passed.
 """
 
@@ -68,6 +72,20 @@ def _times(r, default_epoch_ms=None):
     return t, problems
 
 
+def _response_times(r, t):
+    """Yield (field, absolute ms or None if not comparable) for extra participant-response fields."""
+    known = {f"{p}_ms" for p in POINTS} | {"epoch_start_ms_from_event", "epoch_end_ms_from_event",
+                                           "inference_latency_ms"}
+    onset_is_monotonic = r.get("stimulus_onset_ms") is not None
+    for k, v in r.items():
+        if k in known or v is None or isinstance(v, bool) or not isinstance(v, (int, float)):
+            continue
+        if k.endswith("_elapsed_ms"):
+            yield k, (t["stimulus_onset"] + float(v)) if "stimulus_onset" in t else None
+        elif k.endswith(("_response_ms", "_time_ms")):
+            yield k, float(v) if onset_is_monotonic else None      # absolute ms needs the ms clock
+
+
 def check_record(r, default_epoch_ms=None) -> tuple[list[str], list[str]]:
     """Return (problems, skipped_checks) for one record."""
     t, problems = _times(r, default_epoch_ms)
@@ -81,6 +99,17 @@ def check_record(r, default_epoch_ms=None) -> tuple[list[str], list[str]]:
             skipped.append(f"{a} -> {b}")    # later point (or a revision) exists but can't be ordered: say so
     if "epoch_start" in t and "epoch_end" in t and t["epoch_end"] <= t["epoch_start"]:
         problems.append("EEG epoch ends before it starts")
+    for field, at in _response_times(r, t):
+        if at is None or "epoch_start" not in t or "epoch_end" not in t:
+            skipped.append(f"{field} vs EEG epoch")
+            continue
+        rel = at - t["stimulus_onset"] if "stimulus_onset" in t else float("nan")
+        if "stimulus_onset" in t and at < t["stimulus_onset"]:
+            problems.append(f"participant response {field} is before stimulus onset ({rel:.0f} ms)")
+        elif t["epoch_start"] <= at < t["epoch_end"]:
+            problems.append(f"participant response {field} falls inside the EEG epoch "
+                            f"({rel:.0f} ms after onset; epoch ends at "
+                            f"{t['epoch_end'] - t.get('stimulus_onset', 0):.0f} ms)")
     if has_revision and "policy_action" in r and r["policy_action"] != "review":
         problems.append(f"revision present but policy_action is {r['policy_action']!r}, not 'review'")
     return problems, skipped
