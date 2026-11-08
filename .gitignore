@@ -3,6 +3,10 @@ data/raw/
 data/processed/
 *.npz
 
+# Generated synthetic fixtures (re-create with: python data/fixtures/make_fixture.py)
+data/fixtures/fixture_labels.csv
+data/fixtures/fixture_preds.jsonl
+
 # Python environment and caches
 .venv/
 __pycache__/
