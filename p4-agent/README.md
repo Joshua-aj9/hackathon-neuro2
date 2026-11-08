@@ -4,7 +4,7 @@ P4 consumes **probability predictions** using the shared root README sections 6.
 
 The app displays one self-contained step at a time in a chat-like conversation. A review flag pauses the task with **“Anything Wrong?”**; no revision is generated until the user submits an actual request. Previous steps and messages remain visible.
 
-The small **Demo mode** indicator identifies the scripted setup. The **Developer details** expander contains scores, confidence, source, quality, policy decisions, run IDs, timing, original/final text, context, logs and download buttons. It is collapsed by default. Advanced mode/source/policy controls are in a collapsed sidebar section. Simulated or replayed EEG is never described as live, and the scripted responses are not real LLM reasoning. Generated code is never executed.
+The small **Demo mode** indicator identifies the scripted setup. The **Developer details** expander contains probability scores, source, quality, policy decisions, run IDs, timing, original/final text, context, logs and download buttons. It is collapsed by default. Advanced mode/source/policy controls are in a collapsed sidebar section. Simulated or replayed EEG is never described as live, and the scripted responses are not real LLM reasoning. Generated code is never executed.
 
 ## Exact commands (from the repository root)
 
@@ -34,7 +34,7 @@ Choose a task in the sidebar. In **Advanced settings**, select **Mode** and **EE
 
 Three-step walkthrough for P5:
 
-1. Choose **Python function**, **EEG-assisted / mock**, threshold **0.80**, minimum confidence **0.60**, request cap **1**. Step 1 continues after its reading interval, now **8 seconds** by default. Auto-continue can be disabled; manual **Continue** advances an approved checkpoint earlier.
+1. Choose **Python function**, **EEG-assisted / mock**, threshold **0.80**, request cap **1**. Step 1 continues after its reading interval, now **8 seconds** by default. Auto-continue can be disabled; manual **Continue** advances an approved checkpoint earlier.
 2. Step 2 pauses with **Anything Wrong?**. **No** keeps the original and immediately displays step 3, without another reading delay. **Yes** only asks **“What do you need help with?”** and waits. Submit “Use a for loop instead.” with **Send** to receive a proposed replacement; **Accept revision** also updates the remaining example. **Keep original** rejects both the replacement and its future changes. You can also send a message directly without choosing Yes or No.
 3. A question such as “Explain that more simply.” receives an answer and waits for **Continue**. Neither clarification nor this acknowledgment wait can be bypassed by auto-continue. Step 3 gets its own fresh reading interval when presented, then the full answer remains visible at completion. Open Developer details to download decision records or the detailed audit log.
 
@@ -85,7 +85,7 @@ The sidebar path defaults to `reports/preds_alt.jsonl`; use `reports/preds_cnn.j
 
 Each nonblank line must contain one valid 6.2 dictionary. Row 1 maps to task step 1, row 2 to step 2, and row 3 to step 3; select a deliberate sequence with at least three records. This is an explicit demo mapping, not evidence that the saved EEG was a response to the current text. Saved event IDs and model versions are preserved. Output `source` becomes `offline_replay`, `is_live` becomes false, and `original_source` / `recorded_is_live` retain provenance in the detailed audit log. Duplicate saved event IDs are rejected. Repeated reads for a checkpoint are stable and cannot bind the same event to another step within a run.
 
-Developer details shows probability, confidence, source and quality. Non-live output there carries **REPLAY - not a live reaction**. Mock output additionally states that it is synthetic, not recorded EEG. These diagnostics do not appear in the main conversation. Real prediction files were not supplied during implementation, so replay integration was tested with synthetic contract fixtures only.
+Developer details shows probability, source and quality. Non-live output there carries **REPLAY - not a live reaction**. Mock output additionally states that it is synthetic, not recorded EEG. These diagnostics do not appear in the main conversation. Real prediction files were not supplied during implementation, so replay integration was tested with synthetic contract fixtures only.
 
 Missing files, malformed predictions and unavailable live input are distinct from valid policy abstention. They stop the checkpoint with a visible status and **Retry EEG input** / **Continue without EEG (manual fallback)** controls. No probability is fabricated for unavailable input.
 
@@ -105,7 +105,7 @@ return "continue"
 - **continue:** permit the next step at the checkpoint interval or on manual Continue.
 - **abstain:** record **“Signal unclear — continuing without review.”** in Developer details and permit the next step. This is a valid low-quality/low-confidence model response, not a claim of no perceived problem.
 
-Probability threshold and minimum confidence are configurable in Advanced settings. `quality_ok` must be true to consider review. Submitted handler requests are capped per prompt/run (default **1**); Yes alone does not consume the cap. The existing cooldown (default 10 seconds) remains configurable. Invocations count whether the proposed revision is accepted or rejected; explanation/unsupported requests count conservatively too. A blocked submitted request gets a visible explanation and an explicit Continue control. Caps/cooldown never silently bypass a pause.
+Probability threshold is configurable in Advanced settings. Confidence is not displayed as a metric or control. The shared decoder payload and audit logs still retain confidence, and the policy keeps its fixed default minimum of 0.60. `quality_ok` must be true to consider review. Submitted handler requests are capped per prompt/run (default **1**); Yes alone does not consume the cap. The existing cooldown (default 10 seconds) remains configurable. Invocations count whether the proposed revision is accepted or rejected; explanation/unsupported requests count conservatively too. A blocked submitted request gets a visible explanation and an explicit Continue control. Caps/cooldown never silently bypass a pause.
 
 Persistent states are `running`, `paused_for_feedback`, `awaiting_clarification`, `responding`, `awaiting_answer_continue`, `awaiting_revision_decision`, and `completed`. Button values do not define the state. Repeated refreshes do not call the handler again, add messages, or duplicate logs. Typing alone does not submit. The original text and accepted versions remain available at completion; originals are retained in Developer details and the logs.
 

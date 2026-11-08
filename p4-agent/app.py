@@ -20,7 +20,6 @@ with st.sidebar:
         source = st.selectbox("EEG source", ["mock", "offline_replay", "live"])
         replay_path = st.text_input("Replay JSONL path (relative to repository root)", value="reports/preds_alt.jsonl")
         threshold = st.slider("Review probability threshold", 0.0, 1.0, 0.80, 0.01)
-        min_confidence = st.slider("Minimum confidence", 0.0, 1.0, 0.60, 0.01)
         cooldown = st.number_input("Review cooldown (seconds)", min_value=0, value=10)
         max_reviews = st.number_input("Maximum revision requests per prompt", min_value=0, value=1)
         st.caption("Settings apply on Restart. Auto-continue can change during a run.")
@@ -32,7 +31,7 @@ if "workflow" not in st.session_state or start:
         st.session_state.workflow.log("restart")
     st.session_state.workflow = Workflow(task, mode, interval, cooldown, max_reviews,
                                          Path(__file__).parent / "logs",
-                                         threshold=threshold, min_confidence=min_confidence)
+                                         threshold=threshold)
     replay_file = Path(replay_path).expanduser()
     if not replay_file.is_absolute():
         replay_file = Path(__file__).resolve().parent.parent / replay_file
@@ -46,7 +45,7 @@ adapter = st.session_state.adapter
 def show_prediction(prediction):
     if prediction:
         st.caption(f"Probability of perceived problem: {prediction['prob_perceived_problem']:.2f} · "
-                   f"Confidence: {prediction['confidence']:.2f} · Source: {prediction['source']} · "
+                   f"Source: {prediction['source']} · "
                    f"Quality OK: {prediction['quality_ok']}")
         if not prediction["is_live"]:
             st.caption("REPLAY - not a live reaction")
@@ -145,7 +144,7 @@ def render_workflow():
     with st.expander("Developer details", expanded=False):
         st.caption("Scripted demo: supported requests are predefined, not real LLM reasoning. Generated code is never executed. An EEG flag is not proof that an answer is incorrect.")
         st.caption(f"Run {w.run_id} · {w.task} · {w.mode} · Source: {adapter.mode}")
-        st.caption(f"State: {w.state} · Threshold: {w.threshold} · Minimum confidence: {w.min_confidence}")
+        st.caption(f"State: {w.state} · Threshold: {w.threshold}")
         st.caption(w.input_status)
         st.caption("Server presentation times are not verified physical screen onset. See the README for replay mapping and synchronization limits.")
         if w.log_error:

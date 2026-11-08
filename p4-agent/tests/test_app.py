@@ -137,7 +137,7 @@ def test_probability_display_and_replay_abstention(tmp_path):
     captions = "\n".join(c.value for c in a.caption)
     assert "REPLAY - not a live reaction" in captions
     assert "Probability of perceived problem: 0.10" in captions
-    assert "Confidence: 0.90" in captions and "eeg_cnn" in captions
+    assert "Confidence:" not in captions and "eeg_cnn" in captions
     assert "Signal unclear" in captions
 
 
@@ -200,7 +200,8 @@ def test_diagnostics_only_in_collapsed_details_and_advanced_controls():
     advanced = next(e for e in a.sidebar.expander if e.label == "Advanced settings")
     assert not advanced.proto.expanded
     assert {s.label for s in advanced.selectbox} == {"Mode", "EEG source"}
-    assert len(advanced.slider) == 2
+    assert [slider.label for slider in advanced.slider] == ["Review probability threshold"]
+    assert "confidence" not in details_text.lower()
 
 
 def test_answer_waits_for_continue_even_with_auto_enabled():
