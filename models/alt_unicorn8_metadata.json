@@ -1,0 +1,94 @@
+{
+  "format": "neural-critic/eeg_alt/v1",
+  "source": "eeg_alt",
+  "model_type": "tcn_ens",
+  "model_version": "eeg_alt_tcn_ens3_v2_ch8",
+  "dataset": "BNCI2015-013",
+  "license": "CC-BY-NC-ND-4.0 (do not redistribute raw data or derivatives)",
+  "synthetic": false,
+  "label_map": {
+    "0": "correct cursor movement",
+    "1": "erroneous cursor movement"
+  },
+  "train_subjects": [
+    1,
+    2,
+    3,
+    5,
+    6
+  ],
+  "calibration_subject": 4,
+  "input": {
+    "ch_names": [
+      "Fz",
+      "C3",
+      "Cz",
+      "C4",
+      "Pz",
+      "PO7",
+      "Oz",
+      "PO8"
+    ],
+    "sfreq": 64.0,
+    "n_times": 38,
+    "units": "uV",
+    "tmin_s": 0.0,
+    "tmax_s": 0.6,
+    "preprocessing_version": "alt_v1",
+    "preproc": {
+      "l_freq": 1.0,
+      "h_freq": 10.0,
+      "filter_order": 4,
+      "zero_phase": false,
+      "target_sfreq": 64.0,
+      "tmin": 0.0,
+      "tmax": 0.6,
+      "car": true,
+      "skip_start_s": 2.0,
+      "channels": [
+        "Fz",
+        "C3",
+        "Cz",
+        "C4",
+        "Pz",
+        "PO7",
+        "Oz",
+        "PO8"
+      ]
+    }
+  },
+  "threshold_val_opt": 0.21954251264366303,
+  "quality": {
+    "rule": "all finite and max |z| <= max_abs_z",
+    "max_abs_z": 8.86385726928711
+  },
+  "confidence_definition": "2*|p_calibrated - 0.5| (distance from the decision boundary in calibrated probability); 0 when quality_ok is False",
+  "caveat": "Trained on observed-CURSOR ErrPs. Not validated on code/math reading (H2).",
+  "created_utc": "2026-11-08T04:23:29Z",
+  "seed": 42,
+  "torch": "2.11.0+cu130",
+  "alignment": null,
+  "arch": {
+    "n_chans": 8,
+    "n_times": 38,
+    "n_spatial": 16,
+    "n_hidden": 32,
+    "kernel": 5,
+    "dilations": [
+      1,
+      2,
+      4
+    ],
+    "dropout": 0.3
+  },
+  "members_seeds": [
+    42,
+    43,
+    44
+  ],
+  "members_best_epoch": [
+    5,
+    24,
+    13
+  ]
+}

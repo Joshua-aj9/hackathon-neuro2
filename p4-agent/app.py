@@ -19,6 +19,11 @@ with st.sidebar:
         mode = st.selectbox("Mode", ["EEG-assisted", "No feedback", "Manual feedback"])
         source = st.selectbox("EEG source", ["mock", "offline_replay", "live"])
         replay_path = st.text_input("Replay JSONL path (relative to repository root)", value="reports/demo_replay.jsonl")
+        lsl_stream = st.text_input("Live: LSL stream name (blank = first stream of type EEG)", value="")
+        live_ckpt = st.text_input("Live: 8-channel model (relative to repository root)",
+                                  value="models/eeg_alt_unicorn8.pt")
+        display_latency_ms = st.number_input("Live: display latency to add to onset (ms)",
+                                             min_value=0, max_value=1000, value=0)
         threshold = st.slider("Review probability threshold", 0.0, 1.0, 0.80, 0.01)
         cooldown = st.number_input("Review cooldown (seconds)", min_value=0, value=10)
         max_reviews = st.number_input("Maximum revision requests per prompt", min_value=0, value=1)
@@ -35,7 +40,22 @@ if "workflow" not in st.session_state or start:
     replay_file = Path(replay_path).expanduser()
     if not replay_file.is_absolute():
         replay_file = Path(__file__).resolve().parent.parent / replay_file
-    st.session_state.adapter = EEGAdapter(source, replay_path=replay_file)
+    backend, st.session_state.live_error = None, None
+    if "live_source" in st.session_state:          # restart: stop the previous stream reader
+        st.session_state.pop("live_source").close()
+    if source == "live":
+        try:
+            from live_eeg import LSLSource, LiveUnicornPredictor
+            ckpt = Path(live_ckpt).expanduser()
+            if not ckpt.is_absolute():
+                ckpt = Path(__file__).resolve().parent.parent / ckpt
+            st.session_state.live_source = LSLSource(name=lsl_stream.strip() or None,
+                                                     resolve_timeout=2.0)
+            backend = LiveUnicornPredictor(st.session_state.live_source, str(ckpt),
+                                           display_latency_s=display_latency_ms / 1000)
+        except Exception as exc:       # no pylsl / no stream / wrong model: fall back visibly
+            st.session_state.live_error = f"Live EEG unavailable: {exc}"
+    st.session_state.adapter = EEGAdapter(source, replay_path=replay_file, live_backend=backend)
     for key in list(st.session_state):
         if key.startswith(("comment_", "replay_")):
             del st.session_state[key]
@@ -47,7 +67,10 @@ def show_prediction(prediction):
         st.caption(f"Probability of perceived problem: {prediction['prob_perceived_problem']:.2f} · "
                    f"Source: {prediction['source']} · "
                    f"Quality OK: {prediction['quality_ok']}")
-        if not prediction["is_live"]:
+        if prediction["is_live"]:
+            st.caption(f"LIVE EEG · stream {prediction.get('live_stream', '?')} · "
+                       f"model {prediction['model_version']} · feasibility demo, not validated")
+        else:
             st.caption("REPLAY - not a live reaction")
         if prediction["source"] == "mock":
             st.caption("MOCK — deterministic synthetic probabilities; no EEG was measured.")
@@ -62,6 +85,13 @@ def render_workflow():
     if w.mode == "EEG-assisted" and adapter.mode == "offline_replay":
         st.caption("REPLAY: EEG from a cursor-error task, not a live reaction")
         st.caption("Selected illustrative examples, not typical model behaviour or reactions to these agent steps.")
+    if w.mode == "EEG-assisted" and adapter.mode == "live":
+        if st.session_state.get("live_error"):
+            st.error(st.session_state.live_error)
+        else:
+            st.caption("LIVE EEG (feasibility demo): 8-channel decoder trained on cursor-error EEG "
+                       "from another headset. Scores are not validated for code or maths, and "
+                       "step onset is server time, not physical screen onset.")
     with st.chat_message("user"):
         st.write("Explain how integration works." if w.task == "Explain integration" else "Write a short Python function that adds two numbers.")
     if w.current:

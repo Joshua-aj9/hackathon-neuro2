@@ -1,4 +1,8 @@
-"""README 6.2/6.3 prediction adapter. No live hardware is implemented."""
+"""README 6.2/6.3 prediction adapter.
+
+Live mode needs a backend (live_eeg.LiveUnicornPredictor: LSL stream -> 8-channel P2
+decoder). Without one it raises NotImplementedError, as before.
+"""
 import json
 import math
 from datetime import datetime, timezone
@@ -43,12 +47,13 @@ def validate_prediction(record):
 
 
 class EEGAdapter:
-    def __init__(self, mode="mock", records=None, replay_path=None):
+    def __init__(self, mode="mock", records=None, replay_path=None, live_backend=None):
         if mode not in ("mock", "offline_replay", "live"):
             raise ValueError("Unknown predictor mode.")
         self.mode = mode
         self.records = list(records) if records is not None else None
         self.replay_path = Path(replay_path) if replay_path else None
+        self.live_backend = live_backend      # object with predict_step(event_id) -> 6.2 dict
         self.bindings = {}
 
     @classmethod
@@ -68,7 +73,7 @@ class EEGAdapter:
         `events` list of those mappings. Replay row N explicitly maps to step N.
         Extra step_id binds the response to its current display checkpoint.
         """
-        if self.mode == "live":
+        if self.mode == "live" and self.live_backend is None:
             raise NotImplementedError("Live predictor awaits validated hardware/input and synchronisation.")
         if not isinstance(metadata, dict):
             raise ValueError("metadata must be a dictionary.")
@@ -91,7 +96,13 @@ class EEGAdapter:
             step_id, step_number = meta.get("step_id"), meta.get("step_number")
             if not isinstance(step_id, str) or not step_id or type(step_number) is not int or step_number < 1:
                 raise ValueError("Supply step_id and a positive integer step_number.")
-            if self.mode == "mock":
+            if self.mode == "live":
+                # backend reads the stream itself; onset = now (just after the step is shown)
+                record = dict(self.live_backend.predict_step(meta.get("event_id", step_id)))
+                if record.get("is_live") is not True:
+                    raise ValueError("Live backend returned a non-live prediction.")
+                record["step_id"] = step_id
+            elif self.mode == "mock":
                 record = {"event_id": meta.get("event_id", step_id), "source": "mock",
                           "prob_perceived_problem": (0.10, 0.91, 0.35)[(step_number - 1) % 3],
                           "confidence": 0.90, "quality_ok": True, "model_version": "synthetic-demo-v1",
