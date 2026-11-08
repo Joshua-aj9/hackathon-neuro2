@@ -40,3 +40,40 @@ def test_decision_actions():
          "trigger_probability": 0.9, "policy_threshold": 0.8, "policy_action": "review"}
     assert validate_decision(d) == []
     assert validate_decision({**d, "policy_action": "explode"})
+
+
+DECISION = {"step_id": "a", "prompt_id": "b", "step_text": "...", "predictor_source": "mock",
+            "trigger_probability": 0.9, "policy_threshold": 0.8, "policy_action": "review"}
+
+
+def test_decision_probability_and_threshold_must_be_numbers_in_unit_range():
+    for k in ("trigger_probability", "policy_threshold"):
+        for bad in (None, "0.9", True, 1.2, -0.1, float("nan")):
+            errs = validate_decision({**DECISION, k: bad})
+            assert any(k in e for e in errs), (k, bad, errs)
+        for ok in (0, 0.0, 1, 1.0, 0.5):
+            assert validate_decision({**DECISION, k: ok}) == [], (k, ok)
+
+
+def test_abstain_with_null_probability_passes():
+    assert validate_decision({**DECISION, "policy_action": "abstain", "trigger_probability": None}) == []
+
+
+def test_review_with_null_probability_fails():
+    errs = validate_decision({**DECISION, "policy_action": "review", "trigger_probability": None})
+    assert any("trigger_probability" in e and "abstain" in e for e in errs)
+
+
+def test_continue_with_null_probability_fails():
+    errs = validate_decision({**DECISION, "policy_action": "continue", "trigger_probability": None})
+    assert any("trigger_probability" in e for e in errs)
+
+
+def test_threshold_never_null_even_when_abstaining():
+    errs = validate_decision({**DECISION, "policy_action": "abstain", "trigger_probability": None,
+                              "policy_threshold": None})
+    assert len(errs) == 1 and "policy_threshold" in errs[0]
+
+
+def test_abstain_still_rejects_bad_numbers():
+    assert validate_decision({**DECISION, "policy_action": "abstain", "trigger_probability": 1.5})

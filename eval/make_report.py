@@ -39,7 +39,29 @@ def load_preds(path):
     return preds, problems
 
 
-def evaluate(labels, preds, threshold=0.5):
+class EventIdMismatch(ValueError):
+    """Predictions and labels don't describe the same events (usually different event_id formats)."""
+
+
+def check_id_overlap(labels, preds, min_coverage=0.9, n_examples=3, name="predictions"):
+    """Stop if too few labelled events have a prediction. Shared format (eeg/NOTES_FOR_P1.md):
+    bnci013-s{subject:02d}-{session}-r{run:02d}-e{event_index:04d}."""
+    shared = set(labels) & set(preds)
+    coverage = len(shared) / len(labels) if labels else 0.0
+    if shared and coverage >= min_coverage:
+        return coverage
+    label_only = sorted(set(labels) - set(preds))[:n_examples]
+    pred_only = sorted(set(preds) - set(labels))[:n_examples]
+    raise EventIdMismatch(
+        f"{name}: only {len(shared)} of {len(labels)} labelled events have a prediction "
+        f"({coverage:.1%}; need >= {min_coverage:.0%}). {len(preds)} predictions in total.\n"
+        f"  example label IDs without a prediction: {label_only}\n"
+        f"  example prediction IDs without a label: {pred_only}\n"
+        f"  Expected shared format: bnci013-s01-s1-r03-e0042 (see eeg/NOTES_FOR_P1.md).")
+
+
+def evaluate(labels, preds, threshold=0.5, min_coverage=0.9, name="predictions"):
+    check_id_overlap(labels, preds, min_coverage, name=name)
     ids = sorted(set(labels) & set(preds))
     missing = sorted(set(labels) - set(preds))
     y = np.array([labels[i][1] for i in ids])
@@ -58,6 +80,8 @@ if __name__ == "__main__":
     ap.add_argument("--labels", required=True)
     ap.add_argument("--preds", nargs="+", required=True)
     ap.add_argument("--threshold", type=float, default=0.5)
+    ap.add_argument("--min-coverage", type=float, default=0.9,
+                    help="stop if fewer than this share of labelled events have a prediction")
     ap.add_argument("--out", default="reports/summary.md")
     a = ap.parse_args()
     labels = load_labels(a.labels)
@@ -66,7 +90,10 @@ if __name__ == "__main__":
         preds, problems = load_preds(path)
         if problems:
             print(f"CONTRACT PROBLEMS in {path}:", *problems[:10], sep="\n  ")
-        m = evaluate(labels, preds, a.threshold)
+        try:
+            m = evaluate(labels, preds, a.threshold, a.min_coverage, name=path)
+        except EventIdMismatch as e:
+            raise SystemExit(f"EVENT ID MISMATCH, no report written.\n{e}")
         rows.append((Path(path).stem, m))
     lines = ["# Results summary", "",
              "Dataset: BNCI2015-013 observed-cursor ErrP (PUBLIC DATASET, replay). Supports H1 only.", "",

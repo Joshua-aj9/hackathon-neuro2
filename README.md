@@ -182,18 +182,34 @@ flowchart LR
 
 **Mission:** Deliver a defensible EEG decoder without waiting for anyone else.
 
-- [ ] Set up own Python environment (`torch`, `mne`, `moabb`, `numpy`, `sklearn`).
-- [ ] Load a small subject subset of BNCI2015-013 through MOABB. Validate event semantics from raw annotations and paper.
-- [ ] Record channels, sampling rate, event IDs, class counts, and subject/session group IDs.
-- [ ] Create event-locked epochs (initial exploratory window: roughly 0–0.6 s after event, subject to actual event annotation and data availability).
-- [ ] Apply training-only preprocessing: stable montage/order, notch as appropriate, mild bandpass, standardisation fitted on training data; no post-event future beyond defined window.
-- [ ] Start with shrinkage-LDA/logistic regression on flattened or engineered ERP features as a sanity check.
-- [ ] Train EEGNet or compact temporal CNN with class-weighted cross-entropy if the classes are imbalanced.
-- [ ] Split by subject or recording group; use internal validation for hyperparameters. Do not allow windows from the same trial into multiple splits.
-- [ ] Record balanced accuracy, AUROC, PR-AUC, sensitivity, specificity, confusion matrix, and inference latency.
-- [ ] Calibrate probabilities using validation-only Platt/temperature scaling if there is enough data.
-- [ ] Export weights and an inference wrapper implementing the shared `predict_event()` contract.
-- [ ] Save a short report explaining observed error labels, class imbalance, split, and any limitations.
+- [x] Set up own Python environment (`torch`, `mne`, `moabb`, `numpy`, `sklearn`).
+- [x] Load a small subject subset of BNCI2015-013 through MOABB. Validate event semantics from raw event codes and paper.
+- [x] Record channels, sampling rate, event IDs, class counts, and subject/session group IDs.
+- [x] Create event-locked epochs (initial exploratory window: roughly 0–0.6 s after event, subject to actual event annotation and data availability).
+
+GPU 1's initial subject-1 inventory is complete: 20 recording blocks, 64 EEG channels at 512 Hz, and 1,044 event-locked exploratory epochs (809 correct, 235 error) from 0–0.6 s. The P1 model uses the shared six-subject event set and split rules in `eeg/data_alt.py`: causal 1–10 Hz filtering on continuous recordings, common-average reference, decimation to 64 Hz, 38 samples per epoch, stable channel order, and standardisation fitted on each fold's training subjects only. Nyquist is explicitly checked before decimation: the 64 Hz output has a 32 Hz Nyquist, the 10 Hz filter corner is constrained below 40% of that, and the default filter is 44.1 dB down at 32 Hz. Configurations that fail the cutoff or 30 dB attenuation guard are rejected, preventing unfiltered high-frequency activity from folding into the EEG band. Raw codes 5/10 map to correct (0), 6/9 to error (1); other codes are excluded. The six-fold LOSO training and held-out evaluation are complete; see `reports/cnn_metrics.json` and `reports/cnn_report.md`.
+
+The Python 3.12 environment is `gpu_1_work/.venv312` and uses the installed PyTorch 2.4.0+cu124 on the RTX 4060. To fetch/preprocess data and generate `data/processed/labels.csv`, `data/processed/epochs.npz`, and `reports/cnn_data_manifest.json` without training:
+
+```powershell
+.\gpu_1_work\.venv312\Scripts\python.exe eeg\train_cnn.py --prepare-data-only --verbose
+```
+
+To reproduce the six LOSO folds, observe validation progress (printed every 10 epochs), and rerun shrinkage-LDA/majority baselines in the terminal:
+
+```powershell
+.\gpu_1_work\.venv312\Scripts\python.exe eeg\train_cnn.py --verbose
+```
+
+The six-subject data preparation is cached under `gpu_1_work/data`; `data/processed/labels.csv`, `data/processed/epochs.npz`, and `reports/cnn_data_manifest.json` are ready. The completed run generated `models/eeg_cnn.pt`, `models/cnn_metadata.json`, `reports/cnn_metrics.json`, `reports/cnn_report.md`, and held-out `reports/preds_cnn.jsonl`. Pooled held-out EEGNet AUROC is 0.755; shrinkage-LDA AUROC is 0.752. At threshold 0.5, EEGNet balanced accuracy is 0.649 (sensitivity 0.383, specificity 0.915); fold-specific validation thresholds raise pooled balanced accuracy to 0.687. Data and model outputs are local/ignored as appropriate; do not redistribute the CC BY-NC-ND dataset or its derivatives.
+- [x] Apply training-only preprocessing: stable montage/order, notch as appropriate, mild bandpass, standardisation fitted on training data; no post-event future beyond defined window.
+- [x] Start with shrinkage-LDA/logistic regression on flattened or engineered ERP features as a sanity check.
+- [x] Train EEGNet or compact temporal CNN with class-weighted cross-entropy if the classes are imbalanced.
+- [x] Split by subject or recording group; use internal validation for hyperparameters. Do not allow windows from the same trial into multiple splits.
+- [x] Record balanced accuracy, AUROC, PR-AUC, sensitivity, specificity, confusion matrix, and inference latency.
+- [x] Calibrate probabilities using validation-only Platt/temperature scaling if there is enough data.
+- [x] Export weights and an inference wrapper implementing the shared `predict_event()` contract.
+- [x] Save a short report explaining observed error labels, class imbalance, split, and any limitations.
 
 **Deliver:** `models/eeg_cnn.pt`, `models/cnn_metadata.json`, `reports/cnn_metrics.json`, `eeg/predict_cnn.py`.
 

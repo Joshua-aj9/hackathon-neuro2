@@ -62,6 +62,14 @@ def validate_event(e: dict) -> list[str]:
 
 def validate_decision(d: dict) -> list[str]:
     errs = [f"missing field: {k}" for k in DECISION_FIELDS if k not in d]
+    for k in ("trigger_probability", "policy_threshold"):
+        if k not in d:
+            continue
+        if k == "trigger_probability" and d[k] is None and d.get("policy_action") == "abstain":
+            continue                                   # abstaining (e.g. bad EEG quality) may log no probability
+        if not (_is_num(d[k]) and 0.0 <= d[k] <= 1.0):
+            hint = " (null is only allowed when policy_action is 'abstain')" if k == "trigger_probability" else ""
+            errs.append(f"{k} must be a number in [0, 1]{hint}, got {d[k]!r}")
     if d.get("policy_action") not in POLICY_ACTIONS:
         errs.append(f"policy_action must be one of {sorted(POLICY_ACTIONS)}")
     return errs

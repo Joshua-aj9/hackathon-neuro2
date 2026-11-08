@@ -36,10 +36,13 @@ BASE_URLS = [
 ]
 SUBJECTS = [1, 2, 3, 4, 5, 6]
 FILES = ["s1", "s2"]
+SOURCE_SFREQ_HZ = 512.0
 CORRECT_CODES = (5, 10)
 ERROR_CODES = (6, 9)
 UNITS = "uV"
 PREPROC_VERSION = "alt_v1"
+MAX_CUTOFF_FRACTION_OF_OUTPUT_NYQUIST = 0.40
+MIN_NYQUIST_ATTENUATION_DB = 30.0
 
 # README section 6.6 -- shared with P1.
 SPLIT_SPEC = {
@@ -107,6 +110,12 @@ def download_file(subject: int, sess: str, data_dir: str | None = None) -> str:
     path = os.path.join(raw_dir, fname)
     if os.path.exists(path):
         return path
+    # Reuse the original MOABB acquisition layout when this worktree already has it.
+    # This avoids downloading P1's subject-1 source files a second time.
+    moabb_path = os.path.join(data_dir, "raw", "MNE-bnci-data", "database",
+                              "data-sets", "013-2015", fname)
+    if os.path.exists(moabb_path):
+        return moabb_path
     last_err = None
     for base in BASE_URLS:
         try:
@@ -128,6 +137,48 @@ def _filter_sos(cfg: PreprocConfig, sfreq: float):
                          fs=sfreq, output="sos")
 
 
+def anti_alias_report(cfg: PreprocConfig, sfreq: float) -> dict:
+    """Validate the continuous-time filter before decimation and report its Nyquist margin.
+
+    The existing 1-10 Hz bandpass is also the anti-alias filter: its high corner is
+    constrained well below the target Nyquist and its response there must be at least
+    30 dB down. Filtering is causal; no samples after the event are used.
+    """
+    if sfreq <= 0 or cfg.target_sfreq <= 0:
+        raise ValueError("source and target sampling rates must be positive")
+    if cfg.l_freq <= 0 or cfg.h_freq <= cfg.l_freq:
+        raise ValueError("bandpass frequencies must satisfy 0 < l_freq < h_freq")
+    if cfg.h_freq >= sfreq / 2:
+        raise ValueError(f"h_freq={cfg.h_freq:g} Hz must be below source Nyquist {sfreq / 2:g} Hz")
+    output_nyquist = cfg.target_sfreq / 2
+    max_cutoff = MAX_CUTOFF_FRACTION_OF_OUTPUT_NYQUIST * output_nyquist
+    if cfg.h_freq > max_cutoff:
+        raise ValueError(
+            f"h_freq={cfg.h_freq:g} Hz is too close to output Nyquist {output_nyquist:g} Hz; "
+            f"set h_freq <= {max_cutoff:g} Hz (0.40 of output Nyquist) to leave an anti-alias transition band"
+        )
+    sos = _filter_sos(cfg, sfreq)
+    _, response = signal.sosfreqz(sos, worN=[output_nyquist], fs=sfreq)
+    attenuation_db = float(20 * np.log10(max(float(np.abs(response[0])), 1e-15)))
+    if attenuation_db > -MIN_NYQUIST_ATTENUATION_DB:
+        raise ValueError(
+            f"filter attenuates only {attenuation_db:.1f} dB at output Nyquist "
+            f"({output_nyquist:g} Hz); at least {MIN_NYQUIST_ATTENUATION_DB:g} dB is required"
+        )
+    return {
+        "source_sfreq_hz": float(sfreq),
+        "source_nyquist_hz": float(sfreq / 2),
+        "target_sfreq_hz": float(cfg.target_sfreq),
+        "output_nyquist_hz": float(output_nyquist),
+        "bandpass_h_freq_hz": float(cfg.h_freq),
+        "high_cutoff_max_fraction_of_output_nyquist": MAX_CUTOFF_FRACTION_OF_OUTPUT_NYQUIST,
+        "attenuation_at_output_nyquist_db": round(attenuation_db, 2),
+        "minimum_attenuation_at_output_nyquist_db": -MIN_NYQUIST_ATTENUATION_DB,
+        "filter_is_causal": not cfg.zero_phase,
+        "status": "pass",
+    }
+
+
 def epoch_continuous(data_uV: np.ndarray, sfreq: float, onsets: np.ndarray,
                      cfg: PreprocConfig) -> tuple[np.ndarray, np.ndarray]:
     """Filter one continuous recording and cut event-locked epochs.
@@ -138,15 +189,16 @@ def epoch_continuous(data_uV: np.ndarray, sfreq: float, onsets: np.ndarray,
     Usable by P3/P4 for replay/live streams so inference sees identical preprocessing.
     """
     x = np.asarray(data_uV, dtype=np.float64)
+    ratio = sfreq / cfg.target_sfreq
+    if abs(ratio - round(ratio)) > 1e-9:
+        raise ValueError(f"sfreq {sfreq} is not an integer multiple of {cfg.target_sfreq}")
+    anti_alias_report(cfg, sfreq)
     if cfg.car:
         x = x - x.mean(axis=0, keepdims=True)
     sos = _filter_sos(cfg, sfreq)
     x = signal.sosfiltfilt(sos, x, axis=1) if cfg.zero_phase else signal.sosfilt(sos, x, axis=1)
 
-    step = sfreq / cfg.target_sfreq
-    if abs(step - round(step)) > 1e-9:
-        raise ValueError(f"sfreq {sfreq} is not an integer multiple of {cfg.target_sfreq}")
-    step = int(round(step))
+    step = int(round(ratio))
     offs = int(round(cfg.tmin * sfreq)) + step * np.arange(cfg.n_times())
 
     onsets = np.asarray(onsets, dtype=np.int64)
@@ -199,6 +251,7 @@ def load_subject(subject: int, cfg: PreprocConfig, data_dir: str | None = None) 
         "X": np.concatenate(Xs), "y": np.concatenate(ys),
         "session": np.array(sess_l), "run": np.array(run_l), "event_id": np.array(eid_l),
         "ch_names": cfg.channels or ch_names, "sfreq": cfg.target_sfreq,
+        "source_sfreq": float(sfreq),
         "n_dropped_edge": n_dropped, "other_event_codes": other_codes,
     }
 
@@ -206,6 +259,8 @@ def load_subject(subject: int, cfg: PreprocConfig, data_dir: str | None = None) 
 def load_dataset(subjects=None, cfg: PreprocConfig | None = None,
                  data_dir: str | None = None, use_cache: bool = True) -> EpochSet:
     cfg = cfg or PreprocConfig()
+    # Validate even on a cache hit, so an unsafe resampling config cannot bypass the guard.
+    anti_alias_report(cfg, SOURCE_SFREQ_HZ)
     data_dir = data_dir or default_data_dir()
     subjects = list(subjects or SUBJECTS)
     cache_dir = os.path.join(data_dir, "processed", "alt", cfg.key())
@@ -221,11 +276,14 @@ def load_dataset(subjects=None, cfg: PreprocConfig | None = None,
             d = {k: z[k] for k in z.files}
             d["ch_names"] = list(d["ch_names"])
             d["other_event_codes"] = json.loads(str(d["other_event_codes"]))
+            # Older local caches predate this provenance field; BNCI2015-013 is 512 Hz.
+            d.setdefault("source_sfreq", SOURCE_SFREQ_HZ)
         else:
             d = load_subject(s, cfg, data_dir)
             np.savez_compressed(cpath, **{**d, "ch_names": np.array(d["ch_names"]),
                                           "other_event_codes": json.dumps(d["other_event_codes"])})
         notes[s] = {"n_dropped_edge": int(d["n_dropped_edge"]),
+                    "source_sfreq_hz": float(d["source_sfreq"]),
                     "other_event_codes": d["other_event_codes"]}
         parts.append((s, d))
 
