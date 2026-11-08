@@ -28,7 +28,7 @@ Choose a task in the sidebar. In **Advanced settings**, select **Mode** and **EE
 | --- | --- |
 | EEG-assisted / mock | Synthetic probabilities 0.10, 0.91, 0.35; confidence 0.90, quality true; no EEG measured |
 | EEG-assisted / offline_replay | Selected README 6.2 predictions from `reports/demo_replay.jsonl`, mapped by row number to step number |
-| EEG-assisted / live | Explicit `NotImplementedError` stub; live hardware/input is not implemented |
+| EEG-assisted / live | Live EEG over LSL (Unicorn) scored by P2's 8-channel model. See **Live Unicorn demo** below. Without a stream it shows an error and falls back to manual |
 | No feedback | Always permits continuation; no predictor call or review button |
 | Manual feedback | User presses **Request review**; same clarification and revision behaviour |
 
@@ -159,3 +159,32 @@ python -m eval.check_timeline p4-agent/logs/decisions.jsonl
 ```
 
 A successful replay timing audit proves software ordering of the simulated playback only. Live hardware, physical screen onset and a configured external LLM remain unverified. AppTest simulates UI interactions, not real display timing.
+
+## Live Unicorn demo (LSL)
+
+Feasibility demo: real EEG, live, end to end. It is **not** evidence that the model detects errors in code or maths. The 8-channel decoder (`models/eeg_alt_unicorn8.pt`, `eeg_alt_tcn_ens3_v2_ch8`) was trained on observed-cursor ErrPs, using the Unicorn's 8 channels taken from a 64-channel gel system. Its cross-subject AUROC there is 0.763 (`reports/alt_unicorn8/`). It has not been validated on Unicorn hardware or on reading code.
+
+Setup:
+
+```bash
+python -m pip install -r p4-agent/requirements-live.txt
+```
+
+1. Stream the headset with g.tec's **Unicorn LSL** app (stream type `EEG`, 250 Hz). Its first 8 channels must be Fz, C3, Cz, C4, Pz, PO7, Oz, PO8, in µV. If the stream publishes channel labels, they are matched by name instead.
+2. To rehearse without the headset, run `python p4-agent/fake_unicorn_lsl.py`. It streams synthetic noise plus blinks, so its scores mean nothing.
+3. Run `streamlit run p4-agent/app.py`. Under Advanced settings choose **EEG-assisted / live**, optionally fill in the stream name, then click **Restart**. Wait about 5 s before the first step: the filter needs at least 4 s of history.
+
+What happens at each step (`p4-agent/live_eeg.py`):
+1. When a step is shown, the current LSL clock time is taken as the onset.
+2. The app waits until 0.6 s of post-onset EEG has arrived (about 0.7-0.9 s in testing).
+3. It cuts the epoch from the last 10 s of signal using `eeg/unicorn_alt.py`: CAR, the same causal 1-10 Hz filter, and the 64 Hz grid.
+4. It scores the epoch with `eeg/predict_alt.py` and passes the `is_live: true` prediction to the same policy.
+
+Large artefacts such as blinks fail the quality check, so the policy abstains. No raw EEG is written to disk; only the prediction is logged.
+
+Limits:
+- Onset is server presentation time, not physical screen onset. Use **Live: display latency** to add a measured offset.
+- The quality cutoff was learned on BNCI amplitudes. Do a dry run with the real wearer and check how often `quality_ok` is false.
+- At threshold 0.80, reviews are rare: about 6% of BNCI events score that high.
+
+Tests: `python -m pytest -q p4-agent/tests/test_live_eeg.py` (no hardware needed).

@@ -36,6 +36,7 @@ Pooled AUROC and per-subject AUROC:
 | LDA (P2 = P1 baseline) | 0.838 | 0.824 | 0.788 | 0.703 | 0.816 | 0.712 | 0.780 | 0.752 |
 | Riemann (P2) | 0.844 | 0.815 | 0.847 | 0.685 | 0.767 | 0.664 | 0.770 | 0.753 |
 | tcn_ens + EA (Run B) | 0.862 | 0.789 | 0.845 | 0.732 | 0.812 | 0.650 | 0.782 | 0.741 |
+| tcn_ens, 8 Unicorn channels (Run C) | 0.892 | 0.801 | 0.862 | 0.733 | 0.824 | 0.644 | 0.793 | 0.763 |
 | shuffled-label LDA (control) | | | | | | | | 0.503 |
 
 Paired subject-bootstrap of the pooled AUROC difference against EEGNet (2,000 resamples):
@@ -54,6 +55,19 @@ Confusion matrices (5,115 correct / 1,322 error):
 | tcn_ens @0.5 | 4732 | 383 | 762 | 560 | 0.424 | 0.925 | 0.674 |
 | EEGNet @ per-fold validation threshold | 3290 | 1825 | 357 | 965 | 0.730 | 0.643 | 0.687 |
 | tcn_ens @ per-fold validation threshold | 3771 | 1344 | 393 | 929 | 0.703 | 0.737 | 0.720 |
+
+## Unicorn 8-channel model (live demo only)
+
+`models/eeg_alt_unicorn8.pt` (`eeg_alt_tcn_ens3_v2_ch8`, full reports in `reports/alt_unicorn8/`):
+
+- **Inputs and selection:** the same recipe and rule, trained only on Fz, C3, Cz, C4, Pz,
+  PO7, Oz and PO8, with CAR over those 8. Selected by validation AUROC (0.812).
+- **Results:** pooled AUROC 0.763, per-subject mean 0.793. At the validation thresholds:
+  TN 3774, FP 1341, FN 427, TP 895 (sensitivity 0.677, specificity 0.738, balanced accuracy 0.707).
+- **Its role:** it exists so the Unicorn headset can drive the live demo
+  (`p4-agent/live_eeg.py`, `eeg/unicorn_alt.py`). It does **not** replace the 64-channel
+  results above.
+- **Not validated:** it has not been tested on Unicorn hardware or on code/maths reading.
 
 ## How the final model was chosen
 
