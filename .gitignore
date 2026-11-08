@@ -11,3 +11,7 @@ data/fixtures/fixture_preds.jsonl
 .venv/
 __pycache__/
 .pytest_cache/
+
+# P2 local scratch runs (synthetic smoke tests)
+runs/
+*.pyc
