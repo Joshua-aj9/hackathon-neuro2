@@ -1,0 +1,118 @@
+{
+  "dataset": "BNCI2015-013",
+  "label_map": {
+    "0": "correct (TYP 5,10)",
+    "1": "error (TYP 6,9)"
+  },
+  "n_epochs": 6437,
+  "shape_CT": [
+    64,
+    38
+  ],
+  "units": "uV",
+  "sfreq": 64.0,
+  "per_subject": {
+    "1": {
+      "n": 1044,
+      "n_error": 235,
+      "error_rate": 0.225
+    },
+    "2": {
+      "n": 1080,
+      "n_error": 242,
+      "error_rate": 0.224
+    },
+    "3": {
+      "n": 1036,
+      "n_error": 188,
+      "error_rate": 0.181
+    },
+    "4": {
+      "n": 1052,
+      "n_error": 211,
+      "error_rate": 0.201
+    },
+    "5": {
+      "n": 1123,
+      "n_error": 241,
+      "error_rate": 0.215
+    },
+    "6": {
+      "n": 1102,
+      "n_error": 205,
+      "error_rate": 0.186
+    }
+  },
+  "error_rate_overall": 0.205,
+  "difference_wave": {
+    "channel": "FCz",
+    "min_uV": -2.489,
+    "min_at_ms": 515.6,
+    "max_uV": 3.872,
+    "max_at_ms": 375.0
+  },
+  "notes": {
+    "per_subject": {
+      "1": {
+        "n_dropped_edge": 0,
+        "source_sfreq_hz": 512.0,
+        "other_event_codes": {
+          "1": 138,
+          "2": 133,
+          "4": 42,
+          "8": 49
+        }
+      },
+      "2": {
+        "n_dropped_edge": 0,
+        "source_sfreq_hz": 512.0,
+        "other_event_codes": {
+          "1": 135,
+          "2": 129,
+          "4": 27,
+          "8": 26
+        }
+      },
+      "3": {
+        "n_dropped_edge": 0,
+        "source_sfreq_hz": 512.0,
+        "other_event_codes": {
+          "1": 151,
+          "2": 149,
+          "4": 27,
+          "8": 28
+        }
+      },
+      "4": {
+        "n_dropped_edge": 0,
+        "source_sfreq_hz": 512.0,
+        "other_event_codes": {
+          "1": 145,
+          "2": 137,
+          "4": 29,
+          "8": 26
+        }
+      },
+      "5": {
+        "n_dropped_edge": 0,
+        "source_sfreq_hz": 512.0,
+        "other_event_codes": {
+          "1": 132,
+          "2": 132,
+          "4": 6,
+          "8": 6
+        }
+      },
+      "6": {
+        "n_dropped_edge": 0,
+        "source_sfreq_hz": 512.0,
+        "other_event_codes": {
+          "1": 142,
+          "2": 143,
+          "4": 5,
+          "8": 1
+        }
+      }
+    }
+  }
+}
