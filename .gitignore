@@ -6,6 +6,7 @@ data/processed/
 # Generated synthetic fixtures (re-create with: python data/fixtures/make_fixture.py)
 data/fixtures/fixture_labels.csv
 data/fixtures/fixture_preds.jsonl
+reports/figures/*FIXTURE*
 
 # Python environment and caches
 .venv/
