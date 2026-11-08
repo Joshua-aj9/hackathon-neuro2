@@ -42,6 +42,36 @@ class Standardiser:
         return s
 
 
+def euclidean_whitener(X, rel_eps: float = 1e-6) -> np.ndarray:
+    """Euclidean alignment (He & Wu 2019): R^-1/2 of one subject's mean spatial covariance.
+
+    Computed from that subject's UNLABELLED epochs only (labels never used). For a new
+    user this needs a short unlabelled calibration recording. Pseudo-inverse square
+    root: common-average referencing makes R rank C-1, so ~zero eigen-directions are
+    dropped instead of being blown up.
+    """
+    X = np.asarray(X, np.float64)
+    R = np.einsum("nct,ndt->cd", X, X) / (X.shape[0] * X.shape[2])
+    w, V = np.linalg.eigh(R)
+    inv_sqrt = np.zeros_like(w)
+    keep = w > rel_eps * w.max()
+    inv_sqrt[keep] = 1.0 / np.sqrt(w[keep])
+    return ((V * inv_sqrt) @ V.T).astype(np.float32)
+
+
+def apply_whitener(W, X) -> np.ndarray:
+    return np.einsum("cd,ndt->nct", np.asarray(W, np.float32), np.asarray(X, np.float32)).astype(np.float32)
+
+
+def align_per_subject(X, subjects) -> np.ndarray:
+    """Whiten each subject with its own unlabelled reference matrix."""
+    out = np.empty_like(X, dtype=np.float32)
+    for s in np.unique(subjects):
+        m = subjects == s
+        out[m] = apply_whitener(euclidean_whitener(X[m]), X[m])
+    return out
+
+
 class PlattCalibrator:
     """p = sigmoid(a * score + b), fitted on the validation subject only."""
 
@@ -246,6 +276,29 @@ class TCNModel:
         return np.concatenate(out)
 
 
+class TCNEnsemble:
+    """Average of raw TCN logits over several seeds (calibrated afterwards like any model).
+    No seed is picked by its score, so this is not selection on test data."""
+    name = "tcn_ens"
+
+    def __init__(self, seeds=(42, 43, 44), device="cpu", **kw):
+        self.seeds, self.device, self.kw = [int(s) for s in seeds], device, kw
+
+    @classmethod
+    def from_members(cls, members):
+        ens = cls(seeds=[m.seed for m in members])
+        ens.members = list(members)
+        return ens
+
+    def fit(self, X, y, X_val, y_val):
+        self.members = [TCNModel(seed=s, device=self.device, **self.kw).fit(X, y, X_val, y_val)
+                        for s in self.seeds]
+        return self
+
+    def decision(self, X):
+        return np.mean([m.decision(X) for m in self.members], axis=0)
+
+
 def build(name, seed=42, device="cpu", **kw):
     if name == "lda":
         return LDABaseline(seed=seed)
@@ -256,7 +309,10 @@ def build(name, seed=42, device="cpu", **kw):
     if name == "riemann":
         return RiemannBaseline(seed=seed)
     if name == "tcn":
+        kw.pop("seeds", None)
         return TCNModel(seed=seed, device=device, **kw)
+    if name == "tcn_ens":
+        return TCNEnsemble(device=device, **kw)
     raise ValueError(name)
 
 

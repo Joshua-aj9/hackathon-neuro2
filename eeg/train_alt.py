@@ -45,7 +45,11 @@ def parse_args(argv=None):
     p.add_argument("--config", help="optional YAML; keys under 'alt:' (or top level) override defaults")
     p.add_argument("--data-dir", default=None, help="default: $NEURO_DATA_DIR or <repo>/data")
     p.add_argument("--subjects", default="1,2,3,4,5,6")
-    p.add_argument("--models", default="lda,lda_shuffled,riemann,tcn")
+    p.add_argument("--models", default="lda,lda_shuffled,riemann,tcn,tcn_ens",
+                   help="tcn_ens = mean of the per-seed TCN logits (no extra training in LOSO)")
+    p.add_argument("--align", default="none", choices=["none", "ea"],
+                   help="ea = per-subject Euclidean alignment from UNLABELLED epochs (uses the "
+                        "test subject's unlabelled EEG -- transductive; declared in the report)")
     p.add_argument("--seeds", default="42,43,44", help="TCN seeds (stability check)")
     p.add_argument("--device", default="auto")
     p.add_argument("--max-epochs", type=int, default=150)
@@ -152,23 +156,39 @@ def summarise(R):
 # --------------------------------------------------------------------------- core
 
 def model_version(name, args) -> str:
-    if name != "tcn":
-        return f"eeg_alt_{name}_v1"
+    align = "_ea" if getattr(args, "align", "none") == "ea" else ""
+    if name not in ("tcn", "tcn_ens"):
+        return f"eeg_alt_{name}_v1{align}"
     if (args.tcn_monitor, args.tcn_lr) == ("auroc", 3e-4):
-        return f"eeg_alt_tcn_{M.TCN_VERSION}"
-    if (args.tcn_monitor, args.tcn_lr) == ("loss", 1e-3):
-        return "eeg_alt_tcn_v1"
-    return f"eeg_alt_tcn_custom_{args.tcn_monitor}_lr{args.tcn_lr:g}"
+        v = M.TCN_VERSION
+    elif (args.tcn_monitor, args.tcn_lr) == ("loss", 1e-3):
+        v = "v1"
+    else:
+        v = f"custom_{args.tcn_monitor}_lr{args.tcn_lr:g}"
+    base = "tcn" if name == "tcn" else f"tcn_ens{len(str(args.seeds).split(','))}"
+    return f"eeg_alt_{base}_{v}{align}"
+
+
+def _tcn_kw(args):
+    return dict(max_epochs=args.max_epochs, patience=args.patience, verbose=args.verbose,
+                monitor=args.tcn_monitor, lr=args.tcn_lr)
+
+
+def calibrate(m, Xva, yva):
+    sv = m.decision(Xva)
+    cal = M.PlattCalibrator().fit(sv, yva)
+    return cal, best_threshold(yva, cal.predict(sv)), sv
 
 
 def fit_one(name, seed, Xtr, ytr, Xva, yva, args):
-    kw = dict(max_epochs=args.max_epochs, patience=args.patience, verbose=args.verbose,
-              monitor=args.tcn_monitor, lr=args.tcn_lr) if name == "tcn" else {}
+    kw = {}
+    if name == "tcn":
+        kw = _tcn_kw(args)
+    elif name == "tcn_ens":
+        kw = {**_tcn_kw(args), "seeds": [int(s) for s in str(args.seeds).split(",")]}
     t0 = time.time()
     m = M.build(name, seed=seed, device=args.device, **kw).fit(Xtr, ytr, Xva, yva)
-    sv = m.decision(Xva)
-    cal = M.PlattCalibrator().fit(sv, yva)
-    thr = best_threshold(yva, cal.predict(sv))
+    cal, thr, sv = calibrate(m, Xva, yva)
     return m, cal, thr, sv, time.time() - t0
 
 
@@ -176,6 +196,10 @@ def run_loso(es, model_names, seeds, args):
     folds = D.loso_folds(np.unique(es.subject))
     acc = {}          # (name, seed) -> lists
     fold_log = []
+    want_ens = "tcn_ens" in model_names
+    model_names = [n for n in model_names if n != "tcn_ens"]
+    if want_ens and "tcn" not in model_names:
+        model_names.append("tcn")          # the ensemble is built from the per-seed TCNs
     for f in folds:
         tr, va, te = np.isin(es.subject, f["train"]), es.subject == f["val"], es.subject == f["test"]
         std = M.Standardiser().fit(es.X[tr])
@@ -187,12 +211,23 @@ def run_loso(es, model_names, seeds, args):
               f"n_train={len(ytr)} n_val={len(yva)} n_test={len(yte)}", flush=True)
         jobs = [("prior", 0)] + [(n, s) for n in model_names
                                  for s in (seeds if n in STOCHASTIC else seeds[:1])]
+        if want_ens:
+            jobs.append(("tcn_ens", 0))
+        members = []
         for name, seed in jobs:
             if name == "prior":
                 score = np.full(len(yte), ytr.mean())
                 prob, thr, val_auc, secs, lat = score, 0.5, 0.5, 0.0, 0.0
             else:
-                m, cal, thr, sv, secs = fit_one(name, seed, Xtr, ytr, Xva, yva, args)
+                if name == "tcn_ens":        # reuse this fold's per-seed TCNs: no extra training
+                    t0 = time.time()
+                    m = M.TCNEnsemble.from_members(members)
+                    cal, thr, sv = calibrate(m, Xva, yva)
+                    secs = time.time() - t0
+                else:
+                    m, cal, thr, sv, secs = fit_one(name, seed, Xtr, ytr, Xva, yva, args)
+                    if name == "tcn":
+                        members.append(m)
                 t0 = time.perf_counter()
                 score = m.decision(Xte)
                 lat = (time.perf_counter() - t0) * 1000 / len(Xte)
@@ -212,7 +247,10 @@ def run_loso(es, model_names, seeds, args):
                              **({"best_epoch": m.best_epoch, "n_epochs_run": len(m.history),
                                  "val_auroc_curve": [h["val_auroc"] for h in m.history],
                                  "val_loss_curve": [h["val_loss"] for h in m.history]}
-                                if name == "tcn" else {})})
+                                if name == "tcn" else {}),
+                             **({"members_seeds": m.seeds,
+                                 "members_best_epoch": [x.best_epoch for x in m.members]}
+                                if name == "tcn_ens" else {})})
             print(f"   {name:13s} seed={seed:<3d} val_auc={val_auc:.3f} "
                   f"test_auc={fold_log[-1]['test_auroc']:.3f} ({secs:.1f}s)", flush=True)
     results = {}
@@ -252,13 +290,25 @@ def export_final(es, name, args, out_models):
         "caveat": "Trained on observed-CURSOR ErrPs. Not validated on code/math reading (H2).",
         "created_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "seed": seed, "torch": torch.__version__,
+        "alignment": "ea" if args.align == "ea" else None,
     }
+    if args.align == "ea":
+        meta["alignment_note"] = (
+            "Euclidean alignment: inputs must be whitened per user. Pass "
+            "metadata['alignment_whitener'] = predict_alt.alignment_whitener(<that user's "
+            "unlabelled preprocessed epochs>) to predict_event; labels are not needed.")
     ckpt = {**meta, "standardiser": std.state(), "platt": cal.state()}
     if name == "tcn":
         ckpt["arch"] = m.net.kwargs
         ckpt["state_dict"] = {k: v.cpu() for k, v in m.net.state_dict().items()}
         meta["arch"] = m.net.kwargs
         meta["best_epoch"] = m.best_epoch
+    elif name == "tcn_ens":
+        ckpt["arch"] = m.members[0].net.kwargs
+        ckpt["state_dicts"] = [{k: v.cpu() for k, v in x.net.state_dict().items()} for x in m.members]
+        meta["arch"] = ckpt["arch"]
+        meta["members_seeds"] = m.seeds
+        meta["members_best_epoch"] = [x.best_epoch for x in m.members]
     else:
         ckpt["sklearn_pickle"] = pickle.dumps(m.clf)
     os.makedirs(out_models, exist_ok=True)
@@ -296,7 +346,16 @@ def main(argv=None):
     print(f"[train_alt] epochs={es.X.shape} error_rate={audit['error_rate_overall']} "
           f"diffwave={audit.get('difference_wave')}", flush=True)
 
-    results, folds, fold_log = run_loso(es, models, seeds, args)
+    # Models see aligned epochs if --align ea; the P5 handover (epochs.npz/labels.csv) and
+    # the label audit always use the shared UNALIGNED epochs, identical to P1's.
+    es_model = es
+    if args.align == "ea":
+        es_model = es.subset(np.ones(len(es.y), bool))
+        es_model.X = M.align_per_subject(es.X, es.subject)
+        print("[train_alt] Euclidean alignment applied per subject (unlabelled epochs only)",
+              flush=True)
+
+    results, folds, fold_log = run_loso(es_model, models, seeds, args)
 
     # per-epoch held-out predictions
     with open(os.path.join(out_reports, "alt_loso_predictions.csv"), "w") as f:
@@ -323,11 +382,17 @@ def main(argv=None):
 
     final, latency = None, None
     if final_name != "none":
-        pt, meta = export_final(es, final_name, args, out_models)
+        pt, meta = export_final(es_model, final_name, args, out_models)
         import predict_alt
         predict_alt.load_model(pt, force_reload=True)
         md = {k: meta["input"][k] for k in ("ch_names", "sfreq", "units", "preprocessing_version")}
-        x1 = np.ascontiguousarray(es.X[:1])
+        x1 = np.ascontiguousarray(es.X[:1])            # raw (unaligned) input, as a caller has
+        if args.align == "ea":
+            md["alignment_whitener"] = predict_alt.alignment_whitener(es.X[es.subject == es.subject[0]])
+            # check the exported model sees exactly what training saw
+            ref = M.apply_whitener(md["alignment_whitener"], x1)
+            if not np.allclose(ref, es_model.X[:1], atol=1e-3):
+                raise RuntimeError("alignment mismatch between training and predict_alt")
         latency = {"cpu_batch1": M.time_it(lambda: predict_alt.predict_event(x1, md))}
         final = {"checkpoint": os.path.relpath(pt, args.out_dir), "model_type": final_name,
                  "calibration_subject": meta["calibration_subject"],
@@ -345,7 +410,14 @@ def main(argv=None):
                          "patience": args.patience, "max_epochs": args.max_epochs},
         "revision_note": "TCN v2 changed after the v1 run (reports/alt_v1/): early stopping on "
                          "val AUROC + lr 3e-4, motivated only by v1 VALIDATION curves "
-                         "(val BCE minimum at epoch 0-2). LDA/Riemann unchanged.",
+                         "(val BCE minimum at epoch 0-2). LDA/Riemann unchanged. v3 candidates "
+                         "(pre-registered before any v3 result): tcn_ens (3-seed logit mean) and "
+                         "--align ea; chosen by validation AUROC only.",
+        "alignment": {"method": args.align,
+                      "note": None if args.align == "none" else
+                      "Euclidean alignment per subject from UNLABELLED epochs, including the "
+                      "test subject's (transductive: needs unlabelled calibration EEG from a "
+                      "new user). Labels never used."},
         "models": summary, "fold_log": fold_log, "final_model": final,
         "inference_latency": latency, "p5_handover": handover,
         "env": {"python": platform.python_version(), "torch": torch.__version__,
@@ -410,6 +482,8 @@ def write_p5_handover(es, results, final_name, seed, args, out_reports):
 
 def write_markdown(r, path):
     L = ["# P2 alternative decoder -- LOSO results", ""]
+    if r["alignment"]["method"] != "none":
+        L += [f"> **Alignment: {r['alignment']['method']}** -- {r['alignment']['note']}", ""]
     if r["synthetic"]:
         L += ["> **SYNTHETIC SOFTWARE TEST -- DO NOT REPORT THESE NUMBERS**", ""]
     L += [f"Dataset: {r['dataset']} | preprocessing {r['preprocessing']['version']} "
