@@ -1,0 +1,241 @@
+{
+  "dataset": "BNCI2015-013",
+  "license": "CC-BY-NC-ND-4.0 (do not redistribute raw data or derivatives)",
+  "synthetic": false,
+  "label_audit": {
+    "dataset": "BNCI2015-013",
+    "label_map": {
+      "0": "correct (TYP 5,10)",
+      "1": "error (TYP 6,9)"
+    },
+    "n_epochs": 6437,
+    "shape_CT": [
+      64,
+      38
+    ],
+    "units": "uV",
+    "sfreq": 64.0,
+    "per_subject": {
+      "1": {
+        "n": 1044,
+        "n_error": 235,
+        "error_rate": 0.225
+      },
+      "2": {
+        "n": 1080,
+        "n_error": 242,
+        "error_rate": 0.224
+      },
+      "3": {
+        "n": 1036,
+        "n_error": 188,
+        "error_rate": 0.181
+      },
+      "4": {
+        "n": 1052,
+        "n_error": 211,
+        "error_rate": 0.201
+      },
+      "5": {
+        "n": 1123,
+        "n_error": 241,
+        "error_rate": 0.215
+      },
+      "6": {
+        "n": 1102,
+        "n_error": 205,
+        "error_rate": 0.186
+      }
+    },
+    "error_rate_overall": 0.205,
+    "difference_wave": {
+      "channel": "FCz",
+      "min_uV": -2.489,
+      "min_at_ms": 515.6,
+      "max_uV": 3.872,
+      "max_at_ms": 375.0
+    }
+  },
+  "preprocessing": {
+    "l_freq": 1.0,
+    "h_freq": 10.0,
+    "filter_order": 4,
+    "zero_phase": false,
+    "target_sfreq": 64.0,
+    "tmin": 0.0,
+    "tmax": 0.6,
+    "car": true,
+    "skip_start_s": 2.0,
+    "channels": null,
+    "version": "alt_v1",
+    "channel_order": [
+      "Fp1",
+      "AF7",
+      "AF3",
+      "F1",
+      "F3",
+      "F5",
+      "F7",
+      "FT7",
+      "FC5",
+      "FC3",
+      "FC1",
+      "C1",
+      "C3",
+      "C5",
+      "T7",
+      "TP7",
+      "CP5",
+      "CP3",
+      "CP1",
+      "P1",
+      "P3",
+      "P5",
+      "P7",
+      "P9",
+      "PO7",
+      "PO3",
+      "O1",
+      "Iz",
+      "Oz",
+      "POz",
+      "Pz",
+      "CPz",
+      "Fpz",
+      "Fp2",
+      "AF8",
+      "AF4",
+      "AFz",
+      "Fz",
+      "F2",
+      "F4",
+      "F6",
+      "F8",
+      "FT8",
+      "FC6",
+      "FC4",
+      "FC2",
+      "FCz",
+      "Cz",
+      "C2",
+      "C4",
+      "C6",
+      "T8",
+      "TP8",
+      "CP6",
+      "CP4",
+      "CP2",
+      "P2",
+      "P4",
+      "P6",
+      "P8",
+      "P10",
+      "PO8",
+      "PO4",
+      "O2"
+    ],
+    "units": "uV",
+    "anti_alias": {
+      "source_sfreq_hz": 512.0,
+      "source_nyquist_hz": 256.0,
+      "target_sfreq_hz": 64.0,
+      "output_nyquist_hz": 32.0,
+      "bandpass_h_freq_hz": 10.0,
+      "high_cutoff_max_fraction_of_output_nyquist": 0.4,
+      "attenuation_at_output_nyquist_db": -44.14,
+      "minimum_attenuation_at_output_nyquist_db": -30.0,
+      "filter_is_causal": true,
+      "status": "pass"
+    }
+  },
+  "split_spec": {
+    "seed": 42,
+    "primary_evaluation": "leave_one_subject_out",
+    "within_subject_exploration": "grouped_by_trial_or_session",
+    "never_split_across": [
+      "same_trial",
+      "overlapping_epoch"
+    ],
+    "model_selection": "training_subjects_only",
+    "held_out_subjects": "never_used_for_hyperparameter_tuning"
+  },
+  "event_counts_by_subject_session": {
+    "s01": {
+      "s1": {
+        "n": 489,
+        "correct": 371,
+        "error": 118
+      },
+      "s2": {
+        "n": 555,
+        "correct": 438,
+        "error": 117
+      }
+    },
+    "s02": {
+      "s1": {
+        "n": 506,
+        "correct": 393,
+        "error": 113
+      },
+      "s2": {
+        "n": 574,
+        "correct": 445,
+        "error": 129
+      }
+    },
+    "s03": {
+      "s1": {
+        "n": 498,
+        "correct": 399,
+        "error": 99
+      },
+      "s2": {
+        "n": 538,
+        "correct": 449,
+        "error": 89
+      }
+    },
+    "s04": {
+      "s1": {
+        "n": 493,
+        "correct": 390,
+        "error": 103
+      },
+      "s2": {
+        "n": 559,
+        "correct": 451,
+        "error": 108
+      }
+    },
+    "s05": {
+      "s1": {
+        "n": 565,
+        "correct": 446,
+        "error": 119
+      },
+      "s2": {
+        "n": 558,
+        "correct": 436,
+        "error": 122
+      }
+    },
+    "s06": {
+      "s1": {
+        "n": 556,
+        "correct": 443,
+        "error": 113
+      },
+      "s2": {
+        "n": 546,
+        "correct": 454,
+        "error": 92
+      }
+    }
+  },
+  "artifacts": {
+    "labels": "C:\\Users\\Conrad\\Documents\\GitHub\\hackathon-neuro2\\data\\processed\\labels.csv",
+    "epochs": "C:\\Users\\Conrad\\Documents\\GitHub\\hackathon-neuro2\\data\\processed\\epochs.npz"
+  },
+  "note": "Prepared only; no model fitting or evaluation was run."
+}

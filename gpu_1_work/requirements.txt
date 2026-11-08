@@ -1,0 +1,8 @@
+# Python 3.12.4 environment used for GPU 1.
+# Create it with: python -m venv --system-site-packages .venv312
+# PyTorch 2.4.0+cu124 is preinstalled in the host Python and intentionally reused.
+numpy==1.26.4
+scipy==1.15.1
+scikit-learn==1.5.2
+mne==1.11.0
+moabb==1.2.0
