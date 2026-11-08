@@ -81,7 +81,7 @@ The adapter adds `step_id` to bind the prediction to the current run-scoped chec
 
 ### Replay
 
-The sidebar path defaults to `reports/preds_cnn.jsonl`; use `reports/preds_alt.jsonl` or another file path as needed. Relative paths resolve from the repository root. These files are read only; P4 never changes `reports/`, `eval/`, `eeg/`, `models/` or root `tests/`.
+The sidebar path defaults to `reports/preds_alt.jsonl`; use `reports/preds_cnn.jsonl` or another file path as needed. Relative paths resolve from the repository root. These files are read only; P4 never changes `reports/`, `eval/`, `eeg/`, `models/` or root `tests/`.
 
 Each nonblank line must contain one valid 6.2 dictionary. Row 1 maps to task step 1, row 2 to step 2, and row 3 to step 3; select a deliberate sequence with at least three records. This is an explicit demo mapping, not evidence that the saved EEG was a response to the current text. Saved event IDs and model versions are preserved. Output `source` becomes `offline_replay`, `is_live` becomes false, and `original_source` / `recorded_is_live` retain provenance in the detailed audit log. Duplicate saved event IDs are rejected. Repeated reads for a checkpoint are stable and cannot bind the same event to another step within a run.
 

@@ -18,7 +18,7 @@ with st.sidebar:
     with st.expander("Advanced settings", expanded=False):
         mode = st.selectbox("Mode", ["EEG-assisted", "No feedback", "Manual feedback"])
         source = st.selectbox("EEG source", ["mock", "offline_replay", "live"])
-        replay_path = st.text_input("Replay JSONL path (relative to repository root)", value="reports/preds_cnn.jsonl")
+        replay_path = st.text_input("Replay JSONL path (relative to repository root)", value="reports/preds_alt.jsonl")
         threshold = st.slider("Review probability threshold", 0.0, 1.0, 0.80, 0.01)
         min_confidence = st.slider("Minimum confidence", 0.0, 1.0, 0.60, 0.01)
         cooldown = st.number_input("Review cooldown (seconds)", min_value=0, value=10)
