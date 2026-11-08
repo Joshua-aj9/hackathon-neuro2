@@ -276,6 +276,9 @@ def main(argv=None):
     os.makedirs(out_reports, exist_ok=True)
     cfg = D.PreprocConfig(l_freq=args.l_freq, h_freq=args.h_freq, tmax=args.tmax,
                           target_sfreq=args.sfreq, zero_phase=args.zero_phase)
+    # P1's anti-alias guard (data_alt): checked against the real 512 Hz source even for
+    # --synthetic runs, so a config that would fail on real data fails here first.
+    anti_alias = D.anti_alias_report(cfg, D.SOURCE_SFREQ_HZ)
     subjects = [int(s) for s in str(args.subjects).split(",")]
     seeds = [int(s) for s in str(args.seeds).split(",")]
     models = [m for m in str(args.models).split(",") if m]
@@ -334,7 +337,8 @@ def main(argv=None):
         "role": "P2 -- alternative decoder", "synthetic": bool(args.synthetic),
         "WARNING": "SYNTHETIC SOFTWARE TEST -- DO NOT REPORT" if args.synthetic else None,
         "dataset": None if args.synthetic else D.DATASET, "license": D.LICENSE,
-        "label_map": audit["label_map"], "preprocessing": {**asdict(cfg), "version": D.PREPROC_VERSION},
+        "label_map": audit["label_map"],
+        "preprocessing": {**asdict(cfg), "version": D.PREPROC_VERSION, "anti_alias": anti_alias},
         "split_spec": D.SPLIT_SPEC, "folds": folds, "selection_rule": "max mean validation AUROC",
         "model_versions": {n: model_version(n, args) for n in summary if n != "prior"},
         "tcn_training": {"monitor": args.tcn_monitor, "lr": args.tcn_lr,
@@ -412,17 +416,22 @@ def write_markdown(r, path):
           f"({r['preprocessing']['l_freq']}-{r['preprocessing']['h_freq']} Hz, "
           f"{'zero-phase' if r['preprocessing']['zero_phase'] else 'causal'}, "
           f"{r['preprocessing']['tmin']}-{r['preprocessing']['tmax']} s @ "
-          f"{r['preprocessing']['target_sfreq']} Hz)", "",
-          "| model | AUROC (pooled) | per-subj AUROC | bal.acc @val thr | sens | spec | PR-AUC | Brier | ECE | val AUROC |",
-          "|---|---|---|---|---|---|---|---|---|---|"]
+          f"{r['preprocessing']['target_sfreq']} Hz; "
+          f"{r['preprocessing']['anti_alias']['attenuation_at_output_nyquist_db']} dB at output Nyquist)", "",
+          "Balanced accuracy / sensitivity / specificity shown at the fixed 0.5 threshold (as in "
+          "P1's report) and at each fold's validation-selected threshold.", "",
+          "| model | AUROC (pooled) | per-subj AUROC | bal.acc @0.5 | sens/spec @0.5 "
+          "| bal.acc @val thr | sens/spec @val thr | PR-AUC | Brier | ECE | val AUROC |",
+          "|---|---|---|---|---|---|---|---|---|---|---|"]
     for name, s in r["models"].items():
         v = list(s["per_seed"].values())[0]
         seeds = len(s["per_seed"])
         auc = f"{s['auroc_mean_over_seeds']:.3f}" + (f" ± {s['auroc_std_over_seeds']:.3f} ({seeds} seeds)"
                                                     if seeds > 1 else "")
-        b = v["at_val_threshold"]
+        b, h = v["at_val_threshold"], v["at_threshold_0.5"]
         L.append(f"| {name} | {auc} | {v['per_subject_auroc_mean']:.3f} ± {v['per_subject_auroc_std']:.3f} "
-                 f"| {b['balanced_accuracy']:.3f} | {b['sensitivity']:.3f} | {b['specificity']:.3f} "
+                 f"| {h['balanced_accuracy']:.3f} | {h['sensitivity']:.3f} / {h['specificity']:.3f} "
+                 f"| {b['balanced_accuracy']:.3f} | {b['sensitivity']:.3f} / {b['specificity']:.3f} "
                  f"| {v['pr_auc']:.3f} (prev {v['prevalence_error']:.2f}) | {v['brier']:.3f} "
                  f"| {v['ece_10bin']:.3f} | {s['mean_val_auroc']:.3f} |")
     if r["final_model"]:
