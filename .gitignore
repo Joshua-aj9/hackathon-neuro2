@@ -1,0 +1,9 @@
+# Data: never commit (licence/consent restricted, large)
+data/raw/
+data/processed/
+*.npz
+
+# Python environment and caches
+.venv/
+__pycache__/
+.pytest_cache/
