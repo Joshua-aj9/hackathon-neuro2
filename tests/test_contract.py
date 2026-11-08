@@ -69,6 +69,34 @@ def test_continue_with_null_probability_fails():
     assert any("trigger_probability" in e for e in errs)
 
 
+def test_no_eeg_controls_may_log_null_probability():
+    for src in ("no_feedback", "manual_feedback"):
+        for action in ("continue", "review", "abstain"):
+            d = {**DECISION, "predictor_source": src, "policy_action": action, "trigger_probability": None}
+            assert validate_decision(d) == [], (src, action)
+
+
+def test_eeg_sources_need_a_number_to_continue_or_review():
+    for src in ("mock", "offline_replay", "live"):
+        for action in ("continue", "review"):
+            d = {**DECISION, "predictor_source": src, "policy_action": action, "trigger_probability": None}
+            assert any("trigger_probability" in e for e in validate_decision(d)), (src, action)
+        assert validate_decision({**DECISION, "predictor_source": src, "policy_action": "abstain",
+                                  "trigger_probability": None}) == []
+
+
+def test_unknown_source_is_strict():
+    # P4 logs "unavailable" when no prediction arrived; continuing without a score is not a no-EEG control
+    d = {**DECISION, "predictor_source": "unavailable", "policy_action": "continue", "trigger_probability": None}
+    assert validate_decision(d)
+
+
+def test_no_eeg_controls_still_need_a_threshold_and_valid_numbers():
+    d = {**DECISION, "predictor_source": "manual_feedback", "trigger_probability": None, "policy_threshold": None}
+    assert any("policy_threshold" in e for e in validate_decision(d))
+    assert validate_decision({**DECISION, "predictor_source": "no_feedback", "trigger_probability": 1.3})
+
+
 def test_threshold_never_null_even_when_abstaining():
     errs = validate_decision({**DECISION, "policy_action": "abstain", "trigger_probability": None,
                               "policy_threshold": None})

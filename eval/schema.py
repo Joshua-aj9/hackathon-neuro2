@@ -22,6 +22,7 @@ EVENT_REQUIRED = ["event_id", "participant_id", "session_id", "trial_id", "step_
 DECISION_FIELDS = ["step_id", "prompt_id", "step_text", "predictor_source", "trigger_probability",
                    "policy_threshold", "policy_action"]
 POLICY_ACTIONS = {"continue", "review", "abstain"}
+NO_EEG_SOURCES = {"no_feedback", "manual_feedback"}       # control conditions: no EEG model, so no probability
 
 
 def _is_num(v):
@@ -61,14 +62,19 @@ def validate_event(e: dict) -> list[str]:
 
 
 def validate_decision(d: dict) -> list[str]:
+    """trigger_probability may be null only when there is no EEG score to report: the policy abstained,
+    or the predictor is a no-EEG control (NO_EEG_SOURCES). For every other source (mock, offline_replay,
+    live, ...) a continue/review decision must carry a number in [0, 1]. policy_threshold: always a number."""
     errs = [f"missing field: {k}" for k in DECISION_FIELDS if k not in d]
     for k in ("trigger_probability", "policy_threshold"):
         if k not in d:
             continue
-        if k == "trigger_probability" and d[k] is None and d.get("policy_action") == "abstain":
-            continue                                   # abstaining (e.g. bad EEG quality) may log no probability
+        if k == "trigger_probability" and d[k] is None and (
+                d.get("policy_action") == "abstain" or d.get("predictor_source") in NO_EEG_SOURCES):
+            continue
         if not (_is_num(d[k]) and 0.0 <= d[k] <= 1.0):
-            hint = " (null is only allowed when policy_action is 'abstain')" if k == "trigger_probability" else ""
+            hint = (" (null is only allowed when policy_action is 'abstain' or predictor_source is one of "
+                    f"{sorted(NO_EEG_SOURCES)})") if k == "trigger_probability" else ""
             errs.append(f"{k} must be a number in [0, 1]{hint}, got {d[k]!r}")
     if d.get("policy_action") not in POLICY_ACTIONS:
         errs.append(f"policy_action must be one of {sorted(POLICY_ACTIONS)}")
