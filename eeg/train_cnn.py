@@ -11,6 +11,7 @@ under gpu_1_work/data; P5 handover files are written under data/processed.
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import os
 import platform
@@ -271,9 +272,55 @@ def write_handover(es, results, report_latency, metadata):
     (reports / "preds_cnn.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
     write_dataset_files(es, processed)
+    joined_predictions = write_predictions_with_targets(
+        reports / "preds_cnn.jsonl", processed / "labels.csv",
+        reports / "preds_cnn_with_targets.csv")
     return {"predictions": str(reports / "preds_cnn.jsonl"),
+            "predictions_with_targets": str(joined_predictions),
             "labels": str(processed / "labels.csv"), "epochs": str(processed / "epochs.npz"),
             "note": "Local-only derived EEG files; dataset licence CC BY-NC-ND 4.0."}
+
+
+def write_predictions_with_targets(predictions_path, labels_path, output_path):
+    """Create a review-friendly CSV joining held-out scores to ground-truth labels.
+
+    The model predictions remain label-free JSONL for P5. This separate evaluation
+    export joins on event_id only after inference and uses the report's 0.5 threshold.
+    """
+    with open(labels_path, newline="", encoding="utf-8") as f:
+        labels = {row["event_id"]: (row["subject_id"], int(row["label"]))
+                  for row in csv.DictReader(f)}
+    predictions = []
+    with open(predictions_path, encoding="utf-8") as f:
+        predictions = [json.loads(line) for line in f if line.strip()]
+    prediction_ids = {row["event_id"] for row in predictions}
+    if prediction_ids != set(labels):
+        missing = len(set(labels) - prediction_ids)
+        extra = len(prediction_ids - set(labels))
+        raise ValueError(f"prediction/label event IDs differ (missing={missing}, extra={extra})")
+
+    fields = ["event_id", "subject_id", "y_true", "true_label", "prob_perceived_problem",
+              "threshold", "y_pred", "predicted_label", "confidence", "quality_ok",
+              "model_version", "inference_latency_ms", "is_live"]
+    with open(output_path, "w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=fields)
+        writer.writeheader()
+        for prediction in predictions:
+            event_id = prediction["event_id"]
+            subject_id, y_true = labels[event_id]
+            probability = float(prediction["prob_perceived_problem"])
+            y_pred = int(probability >= 0.5)
+            writer.writerow({
+                "event_id": event_id, "subject_id": subject_id,
+                "y_true": y_true, "true_label": "error" if y_true else "correct",
+                "prob_perceived_problem": probability, "threshold": 0.5,
+                "y_pred": y_pred, "predicted_label": "error" if y_pred else "correct",
+                "confidence": prediction["confidence"], "quality_ok": prediction["quality_ok"],
+                "model_version": prediction["model_version"],
+                "inference_latency_ms": prediction["inference_latency_ms"],
+                "is_live": prediction["is_live"],
+            })
+    return str(output_path)
 
 
 def write_dataset_files(es, processed=None):
