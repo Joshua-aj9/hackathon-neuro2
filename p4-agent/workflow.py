@@ -37,6 +37,7 @@ class Workflow:
         self.proposal = None
         self.pending_comment = None
         self.eeg_event = None
+        self.pending_prediction = None
         self.input_status = "Waiting for EEG input."
         self.input_attempted = False
         self.allowed = mode != "EEG-assisted"
@@ -78,7 +79,7 @@ class Workflow:
             self.make_decision("continue", "no_feedback")
 
     def receive(self, event, source_mode):
-        if not self.presented or self.state != "running" or self.allowed:
+        if not self.presented or self.state != "running" or self.allowed or self.pending_prediction:
             return False
         if isinstance(event, dict) and event.get("event_id") in self.seen:
             return False
@@ -98,6 +99,26 @@ class Workflow:
         self.seen.add(event["event_id"])
         self.eeg_event = dict(event)
         self.log("prediction_received", prediction=self.eeg_event)
+        if source_mode == "offline_replay":
+            self.pending_prediction = event
+            self.input_status = "Replaying the recorded epoch window (simulated timing)."
+            self.process_pending_prediction()
+        else:
+            self.apply_prediction(event)
+        return True
+
+    def process_pending_prediction(self):
+        if self.state != "running" or self.pending_prediction is None:
+            return False
+        event = self.pending_prediction
+        elapsed_ms = (self.clock() - self.presented_mono) * 1000
+        if elapsed_ms < event["epoch_end_ms_from_event"]:
+            return False
+        self.pending_prediction = None
+        self.apply_prediction(event)
+        return True
+
+    def apply_prediction(self, event):
         action = decide(event["prob_perceived_problem"], event["confidence"],
                         event["quality_ok"], self.threshold, self.min_confidence)
         self.make_decision(action, event["source"], event["prob_perceived_problem"])
@@ -110,7 +131,6 @@ class Workflow:
         else:
             self.input_status = "Continue — no review requested by the policy."
             self.allowed = True
-        return True
 
     def make_decision(self, action, source, probability=None):
         self.decision = {
@@ -121,15 +141,21 @@ class Workflow:
             "human_accepted_revision": None,
             "decision_time_ms": (self.clock() - self.presented_mono) * 1000,
             "revision_time_ms": None,
+            "stimulus_onset_ms": 0,
         }
+        if self.eeg_event and source not in ("unavailable", "manual_feedback", "no_feedback"):
+            if self.eeg_event["source"] == "offline_replay":
+                for key in ("epoch_start_ms_from_event", "epoch_end_ms_from_event"):
+                    self.decision[key] = self.eeg_event[key]
+            self.decision["event_id"] = self.eeg_event["event_id"]
         self.log("policy_decision", **self.decision)
 
     def finalize_decision(self):
         if not self.presented or self.decision_finalized:
             return
         if self.decision is None:
-            self.make_decision("continue" if self.allowed else "abstain",
-                               "manual_feedback" if self.mode == "Manual feedback" else "unavailable")
+            source = {"Manual feedback": "manual_feedback", "No feedback": "no_feedback"}.get(self.mode, "unavailable")
+            self.make_decision("continue" if self.allowed and source != "unavailable" else "abstain", source)
         record = dict(self.decision)
         self.decisions.append(record)
         path = self.log_path.parent / "decisions.jsonl" if self.log_path else None
@@ -256,6 +282,7 @@ class Workflow:
 
     def manual_fallback(self):
         if self.state == "running" and self.presented and not self.allowed:
+            self.pending_prediction = None
             self.log("manual_fallback", reason=self.input_status)
             self.make_decision("abstain", "unavailable")
             self.input_status = "Explicit manual fallback; no predictor score inferred."

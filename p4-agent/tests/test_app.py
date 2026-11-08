@@ -133,6 +133,8 @@ def test_probability_display_and_replay_abstention(tmp_path):
     button(a, "Restart").click()
     run(a)
     w = a.session_state.workflow
+    w.presented_mono -= 1
+    run(a)
     assert w.decision["policy_action"] == "abstain" and w.allowed
     captions = "\n".join(c.value for c in a.caption)
     assert "REPLAY - not a live reaction" in captions
@@ -221,3 +223,23 @@ def test_answer_waits_for_continue_even_with_auto_enabled():
     button(a, "Continue").click()
     run(a)
     assert a.session_state.workflow.index == 2
+
+
+def test_demo_replay_banner_and_visible_possible_issue():
+    a = run(AppTest.from_file(str(APP)))
+    a.selectbox[2].select("offline_replay")
+    assert next(t for t in a.text_input if t.label.startswith("Replay JSONL")).value == "reports/demo_replay.jsonl"
+    button(a, "Restart").click()
+    run(a)
+    text = visible_conversation_text(a.main)
+    assert "REPLAY: EEG from a cursor-error task, not a live reaction" in text
+    assert "Selected illustrative examples" in text
+    a.session_state.workflow.presented_mono -= 1
+    run(a)
+    button(a, "Continue").click()
+    run(a)
+    a.session_state.workflow.presented_mono -= 1
+    run(a)
+    assert a.session_state.workflow.state == "paused_for_feedback"
+    assert "Possible issue flagged" in visible_conversation_text(a.main)
+    assert "Anything Wrong?" in visible_conversation_text(a.main)

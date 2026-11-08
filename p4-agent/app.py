@@ -18,7 +18,7 @@ with st.sidebar:
     with st.expander("Advanced settings", expanded=False):
         mode = st.selectbox("Mode", ["EEG-assisted", "No feedback", "Manual feedback"])
         source = st.selectbox("EEG source", ["mock", "offline_replay", "live"])
-        replay_path = st.text_input("Replay JSONL path (relative to repository root)", value="reports/preds_alt.jsonl")
+        replay_path = st.text_input("Replay JSONL path (relative to repository root)", value="reports/demo_replay.jsonl")
         threshold = st.slider("Review probability threshold", 0.0, 1.0, 0.80, 0.01)
         cooldown = st.number_input("Review cooldown (seconds)", min_value=0, value=10)
         max_reviews = st.number_input("Maximum revision requests per prompt", min_value=0, value=1)
@@ -59,6 +59,9 @@ def show_prediction(prediction):
 def render_workflow():
     w = st.session_state.workflow
     adapter = st.session_state.adapter
+    if w.mode == "EEG-assisted" and adapter.mode == "offline_replay":
+        st.caption("REPLAY: EEG from a cursor-error task, not a live reaction")
+        st.caption("Selected illustrative examples, not typical model behaviour or reactions to these agent steps.")
     with st.chat_message("user"):
         st.write("Explain how integration works." if w.task == "Explain integration" else "Write a short Python function that adds two numbers.")
     if w.current:
@@ -91,6 +94,8 @@ def render_workflow():
             st.rerun()
     elif w.state in ("paused_for_feedback", "awaiting_clarification"):
         if w.state == "paused_for_feedback":
+            if w.mode == "EEG-assisted":
+                st.write("Possible issue flagged")
             st.write("Anything Wrong?")
             yes_col, no_col = st.columns(2)
             if yes_col.button("Yes"):
@@ -110,6 +115,8 @@ def render_workflow():
             st.rerun()
     elif w.state == "running":
         if w.mode == "EEG-assisted":
+            if w.process_pending_prediction():
+                st.rerun()
             if not w.allowed and not w.input_attempted:
                 try:
                     predictions = adapter.predict_event(None, {
@@ -124,7 +131,9 @@ def render_workflow():
                     w.input_status = str(exc)
                     w.log("eeg_unavailable", reason=w.input_status)
                 st.rerun()
-            if not w.allowed:
+            if w.pending_prediction is not None:
+                st.caption("Replaying recorded epoch…")
+            elif not w.allowed:
                 st.info("Input unavailable. Retry or continue without EEG.")
                 if st.button("Retry EEG input"):
                     w.input_attempted = False
@@ -146,6 +155,7 @@ def render_workflow():
         st.caption(f"Run {w.run_id} · {w.task} · {w.mode} · Source: {adapter.mode}")
         st.caption(f"State: {w.state} · Threshold: {w.threshold}")
         st.caption(w.input_status)
+        st.caption("Replay uses simulated epoch pacing, not live acquisition.")
         st.caption("Server presentation times are not verified physical screen onset. See the README for replay mapping and synchronization limits.")
         if w.log_error:
             st.error(w.log_error)

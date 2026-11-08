@@ -27,7 +27,7 @@ Choose a task in the sidebar. In **Advanced settings**, select **Mode** and **EE
 | Mode / source | Behaviour |
 | --- | --- |
 | EEG-assisted / mock | Synthetic probabilities 0.10, 0.91, 0.35; confidence 0.90, quality true; no EEG measured |
-| EEG-assisted / offline_replay | Saved README 6.2 predictions, mapped by JSONL row number to step number |
+| EEG-assisted / offline_replay | Selected README 6.2 predictions from `reports/demo_replay.jsonl`, mapped by row number to step number |
 | EEG-assisted / live | Explicit `NotImplementedError` stub; live hardware/input is not implemented |
 | No feedback | Always permits continuation; no predictor call or review button |
 | Manual feedback | User presses **Request review**; same clarification and revision behaviour |
@@ -81,11 +81,21 @@ The adapter adds `step_id` to bind the prediction to the current run-scoped chec
 
 ### Replay
 
-The sidebar path defaults to `reports/preds_alt.jsonl`; use `reports/preds_cnn.jsonl` or another file path as needed. Relative paths resolve from the repository root. These files are read only; P4 never changes `reports/`, `eval/`, `eeg/`, `models/` or root `tests/`.
+The sidebar path defaults to `reports/demo_replay.jsonl`. This is P5’s three-event illustrative selection; use `reports/preds_alt.jsonl`, `reports/preds_cnn.jsonl`, or another path for other replay sequences. Relative paths resolve from the repository root. These files are read only; P4 never changes `reports/`, `eval/`, `eeg/`, `models/` or root `tests/`.
+
+The default file contains these fixed, hand-selected IDs in this order (not random and not representative of average model behaviour):
+
+| Agent step | Saved event ID | Default policy action |
+| --- | --- | --- |
+| 1 | `bnci013-s02-s1-r00-e0001` | continue |
+| 2 | `bnci013-s01-s1-r01-e0046` | review |
+| 3 | `bnci013-s06-s1-r00-e0004` | abstain (quality flag false) |
+
+These are the original records, including original scores/quality flags; no evaluation labels are passed to the policy. Restart reuses this selection. Changing the file changes the sequence; the adapter does not search by score or interpret task text.
 
 Each nonblank line must contain one valid 6.2 dictionary. Row 1 maps to task step 1, row 2 to step 2, and row 3 to step 3; select a deliberate sequence with at least three records. This is an explicit demo mapping, not evidence that the saved EEG was a response to the current text. Saved event IDs and model versions are preserved. Output `source` becomes `offline_replay`, `is_live` becomes false, and `original_source` / `recorded_is_live` retain provenance in the detailed audit log. Duplicate saved event IDs are rejected. Repeated reads for a checkpoint are stable and cannot bind the same event to another step within a run.
 
-Developer details shows probability, source and quality. Non-live output there carries **REPLAY - not a live reaction**. Mock output additionally states that it is synthetic, not recorded EEG. These diagnostics do not appear in the main conversation. Real prediction files were not supplied during implementation, so replay integration was tested with synthetic contract fixtures only.
+Developer details shows probability, source and quality. Non-live output there carries **REPLAY - not a live reaction**. Mock output additionally states that it is synthetic, not recorded EEG. Scores remain in Developer details. The main screen explicitly says **“REPLAY: EEG from a cursor-error task, not a live reaction”** and **“Selected illustrative examples, not typical model behaviour or reactions to these agent steps.”** A review also visibly says **“Possible issue flagged”**, followed by **“Anything Wrong?”**. The three supplied P2 demo records are covered by integration tests.
 
 Missing files, malformed predictions and unavailable live input are distinct from valid policy abstention. They stop the checkpoint with a visible status and **Retry EEG input** / **Continue without EEG (manual fallback)** controls. No probability is fabricated for unavailable input.
 
@@ -113,22 +123,28 @@ Persistent states are `running`, `paused_for_feedback`, `awaiting_clarification`
 
 `p4-agent/logs/decisions.jsonl` contains **one row per step when that step is left** (Continue/auto-advance or explicit restart). Waiting for the step to be resolved allows a single append to contain the final revision choice. Reruns do not duplicate rows. Closing the browser before leaving a step does not finalize that decision row; detailed audit events already written remain available.
 
-Each row includes exactly these fields:
+Each row includes these fields:
 
 ```text
 step_id, prompt_id, step_text, predictor_source, trigger_probability,
 policy_threshold, policy_action, revision_text, human_accepted_revision,
-decision_time_ms, revision_time_ms
+decision_time_ms, revision_time_ms, stimulus_onset_ms
 ```
 
-`step_text` is the pre-revision text. `revision_text` records the proposal even if rejected. `human_accepted_revision` is true/false for Accept/Keep and null when no proposal was decided (including an interrupted review). No-feedback/manual/unavailable-input records use null probability rather than inventing a model output; their sources are `no_feedback`, `manual_feedback`, and `unavailable` respectively. EEG records retain genuine supplied scores and their selected source. P5 should allow null probability for non-EEG comparison/fallback records.
+`step_text` is the pre-revision text. `revision_text` records the proposal even if rejected. `human_accepted_revision` is true/false for Accept/Keep and null when no proposal was decided (including an interrupted review). No-feedback/manual/unavailable-input records use null probability rather than inventing a model output; their sources are `no_feedback`, `manual_feedback`, and `unavailable` respectively. EEG records retain genuine supplied scores and their selected source. P5’s current validator allows these comparison/fallback records. An unavailable prediction always finalizes as abstain even if a partial state has an allow-continue flag.
 
-Timing uses a local monotonic clock:
+Timing uses a local monotonic clock with the step presentation call as the per-step origin:
+
+- `stimulus_onset_ms` is **0**, the reference point for that row’s elapsed decision/revision times. It is a server presentation-call reference, not measured screen onset.
+- Accepted EEG predictions add their `event_id`. Replay decisions also copy `epoch_start_ms_from_event` and `epoch_end_ms_from_event` unchanged from the prediction.
+- Replay waits until elapsed time reaches the saved epoch end before applying the policy. This is **simulated playback pacing** of an already recorded epoch, not new EEG collection. There is no timestamp clamping or invented latency. A pending replay blocks Continue; fragment refreshes do not reread or duplicate the event.
+- Mock has no acquired EEG epoch, so its rows omit epoch offsets; timeline epoch checks remain unavailable for mock/control records. No-feedback/manual/unavailable modes do not fabricate epoch timing.
+
 
 - `decision_time_ms`: elapsed from the step presentation call to the policy decision/manual flag.
 - `revision_time_ms`: elapsed from the same presentation call to availability of a proposed revision; null if none was proposed. This includes time spent reading and answering the review prompt.
 
-`logs/<run_id>.jsonl` separately records UTC audit time, monotonic timestamps, predictions, original text, submitted feedback, clarification requests/submissions, handler responses, unsupported requests, steering applied/declined, proposals, acceptance and state transitions. `agent_call_time_ms` there measures the agent call alone. Run UUIDs appear in step IDs. Logs are gitignored; no participant identities, secrets or raw EEG are automatically collected. Comments are stored verbatim, so do not enter identifying details or secrets. Log-write failures are visible; in-memory logs remain downloadable.
+`logs/<run_id>.jsonl` separately records UTC audit time, monotonic timestamps, predictions, original text, submitted feedback, clarification requests/submissions, handler responses, unsupported requests, steering applied/declined, proposals, acceptance and state transitions. `agent_call_time_ms` there measures the agent call alone. Run UUIDs appear in step IDs. Logs are gitignored (historically tracked logs are not removed by this change). `.DS_Store` and Python caches are ignored and removed from Git tracking while local copies are retained; no participant identities, secrets or raw EEG are automatically collected. Comments are stored verbatim, so do not enter identifying details or secrets. Log-write failures are visible; in-memory logs remain downloadable.
 
 **Timing limitation:** the presentation timestamp is a Streamlit server render-call timestamp, not verified physical screen onset. Browser delivery and display refresh are unmeasured. Live EEG synchronization requires validated markers and clock alignment; these local timings do not establish physical EEG latency.
 
@@ -136,4 +152,10 @@ Timing uses a local monotonic clock:
 
 `tests/test_agent_policy.py` verifies the unchanged README policy, score validation, prediction payloads, batching, replay mapping, decision-log schema, one row per step, abstention, and the request cap. Workflow/chat tests cover the 8-second default and independent timers, immediate No, Yes waiting without a handler call, direct unchanged text forwarding, supported/unsupported steering, acknowledgment waits, deduplication, cooldown, restart, completion and timing. Streamlit AppTest checks real widget interactions and that diagnostics are confined to collapsed Developer details while advanced controls remain in the collapsed sidebar section.
 
-The teammate's `eval/schema.py` is not present in this checkout, so its `validate_decision()` was not executed. Tests assert the supplied README fields directly. Real model predictions, live hardware, physical screen-onset timing, and a configured external LLM remain outside the demo's verified capabilities. AppTest simulates the UI; it is not a browser or hardware timing measurement.
+Integration tests now run P5’s `validate_decision()` and `check_timeline()` on new rows produced from the supplied three-record replay, including a revision decision. The original schema checks still run. Existing historical logs are not rewritten or backfilled: rows from older app versions without onset/epoch fields still have skipped timeline checks. For new replay runs, use:
+
+```bash
+python -m eval.check_timeline p4-agent/logs/decisions.jsonl
+```
+
+A successful replay timing audit proves software ordering of the simulated playback only. Live hardware, physical screen onset and a configured external LLM remain unverified. AppTest simulates UI interactions, not real display timing.
