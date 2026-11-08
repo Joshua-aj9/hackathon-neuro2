@@ -138,5 +138,89 @@
     "step_text": "Retain the terms in the progression anchored at the lower bound and truncate at the exclusive endpoint. This gives 2, 4, 6.",
     "objective_correct": false,
     "intended_clarity": "unclear"
+    },
+  {
+    "stimulus_id": "math-013",
+    "prompt": "Find the sum of the integers from 1 to 20.",
+    "step_text": "Pair the first and last numbers, then work inward. Each pair adds to 21. There are 10 pairs, giving 210.",
+    "objective_correct": true,
+    "intended_clarity": "clear"
+  },
+  {
+    "stimulus_id": "math-014",
+    "prompt": "Find the sum of the integers from 1 to 18.",
+    "step_text": "Pair the first and last numbers, then work inward. Each pair adds to 19. There are 9 pairs, giving 161.",
+    "objective_correct": false,
+    "intended_clarity": "clear"
+  },
+  {
+    "stimulus_id": "math-015",
+    "prompt": "Find the sum of the integers from 1 to 24.",
+    "step_text": "Use complementary pairing to reduce the sequence to 12 equal contributions of 25, yielding an aggregate of 300.",
+    "objective_correct": true,
+    "intended_clarity": "unclear"
+  },
+  {
+    "stimulus_id": "math-016",
+    "prompt": "Find the sum of the integers from 1 to 26.",
+    "step_text": "Use complementary pairing to reduce the sequence to 13 equal contributions of 27, yielding an aggregate of 341.",
+    "objective_correct": false,
+    "intended_clarity": "unclear"
+  },
+  {
+    "stimulus_id": "python-009",
+    "prompt": "What does [2, 5, 8, 11, 14][1:4] return in Python?",
+    "step_text": "Start at index 1 and stop before index 4. The result is [5, 8, 11].",
+    "objective_correct": true,
+    "intended_clarity": "clear"
+  },
+  {
+    "stimulus_id": "python-010",
+    "prompt": "What does [3, 6, 9, 12, 15][1:4] return in Python?",
+    "step_text": "Start at index 1 and stop before index 4. The result is [3, 6, 9].",
+    "objective_correct": false,
+    "intended_clarity": "clear"
+  },
+  {
+    "stimulus_id": "python-011",
+    "prompt": "What does [4, 8, 12, 16, 20][0:3] return in Python?",
+    "step_text": "Extract the subsequence defined by the inclusive lower bound and exclusive upper bound, yielding [4, 8, 12].",
+    "objective_correct": true,
+    "intended_clarity": "unclear"
+  },
+  {
+    "stimulus_id": "python-012",
+    "prompt": "What does [5, 10, 15, 20, 25][0:3] return in Python?",
+    "step_text": "Extract the subsequence defined by the inclusive lower bound and exclusive upper bound, yielding [10, 15, 20].",
+    "objective_correct": false,
+    "intended_clarity": "unclear"
+   },
+  {
+    "stimulus_id": "math-017",
+    "prompt": "Roll two fair dice. What is the chance of getting at least one six?",
+    "step_text": "The chance neither die shows six is 25/36. Subtract that from 1 to get 11/36.",
+    "objective_correct": true,
+    "intended_clarity": "clear"
+  },
+  {
+    "stimulus_id": "math-018",
+    "prompt": "Roll two fair dice. What is the chance of getting at least one five?",
+    "step_text": "Each die has a 1/6 chance of showing five. Add the two chances to get 1/3.",
+    "objective_correct": false,
+    "intended_clarity": "clear"
+  },
+  {
+    "stimulus_id": "math-019",
+    "prompt": "Flip three fair coins. What is the chance of getting at least one head?",
+    "step_text": "Take the complement of the joint all-tails event. This yields 1 − (1/2)³ = 7/8.",
+    "objective_correct": true,
+    "intended_clarity": "unclear"
+  },
+  {
+    "stimulus_id": "math-020",
+    "prompt": "Flip three fair coins. What is the chance of getting at least one tail?",
+    "step_text": "Take the complement of the joint all-heads event. This yields 1 − (1/2)³ = 5/8.",
+    "objective_correct": false,
+    "intended_clarity": "unclear"
   }
 ]

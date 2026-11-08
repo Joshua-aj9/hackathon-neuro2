@@ -14,7 +14,7 @@ Press Enter to start. Read each proposed solution and answer three questions:
 
 ## Stimuli and order
 
-`stimuli.json` contains 20 maths and Python examples. Each block of four
+`stimuli.json` contains 32 maths and Python examples. Each block of four
 contains one example from each combination of objective correctness and
 intended clarity. The runner shuffles within each block using seed 42.
 The same seed gives the same order on repeated runs.
