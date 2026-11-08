@@ -1,0 +1,626 @@
+[
+  {
+    "model": "preds_cnn",
+    "n": 6437,
+    "prevalence_error": 0.20537517477085598,
+    "threshold": 0.5,
+    "balanced_accuracy": 0.648561452699855,
+    "auroc": 0.7551462356718324,
+    "pr_auc": 0.4436589911294926,
+    "sensitivity": 0.3827534039334342,
+    "specificity": 0.9143695014662757,
+    "false_alarm_rate": 0.08563049853372434,
+    "brier": 0.1470896509769265,
+    "ece": 0.06747190927450676,
+    "confusion": {
+      "tn": 4677,
+      "fp": 438,
+      "fn": 816,
+      "tp": 506
+    },
+    "subset": "all events",
+    "coverage": 1.0,
+    "bal_acc_ci95_by_subject": [
+      0.5733056484412022,
+      0.7130688378248993
+    ],
+    "auroc_ci95_by_subject": [
+      0.6938158917030107,
+      0.8266823694937292
+    ],
+    "auroc_perm_p": 0.000999000999000999,
+    "n_missing_predictions": 0,
+    "any_live": false,
+    "per_subject": {
+      "s01": {
+        "n": 1044,
+        "prevalence_error": 0.22509578544061304,
+        "auroc": 0.8685427241406518,
+        "balanced_accuracy": 0.7315598453567578,
+        "sensitivity": 0.5063829787234042,
+        "specificity": 0.9567367119901112
+      },
+      "s02": {
+        "n": 1080,
+        "prevalence_error": 0.22407407407407406,
+        "auroc": 0.8189609262510107,
+        "balanced_accuracy": 0.72128148484191,
+        "sensitivity": 0.5702479338842975,
+        "specificity": 0.8723150357995226
+      },
+      "s03": {
+        "n": 1036,
+        "prevalence_error": 0.18146718146718147,
+        "auroc": 0.7895360798875954,
+        "balanced_accuracy": 0.5,
+        "sensitivity": 0.0,
+        "specificity": 1.0
+      },
+      "s04": {
+        "n": 1052,
+        "prevalence_error": 0.2005703422053232,
+        "auroc": 0.7306777645659929,
+        "balanced_accuracy": 0.5153901640452857,
+        "sensitivity": 0.037914691943127965,
+        "specificity": 0.9928656361474435
+      },
+      "s05": {
+        "n": 1123,
+        "prevalence_error": 0.21460373998219057,
+        "auroc": 0.8540449374770656,
+        "balanced_accuracy": 0.7176141549289149,
+        "sensitivity": 0.47717842323651455,
+        "specificity": 0.9580498866213152
+      },
+      "s06": {
+        "n": 1102,
+        "prevalence_error": 0.18602540834845735,
+        "auroc": 0.7074040840742855,
+        "balanced_accuracy": 0.6662914321450907,
+        "sensitivity": 0.6146341463414634,
+        "specificity": 0.717948717948718
+      }
+    },
+    "high_score": [
+      {
+        "cut": 0.5,
+        "n_flagged": 944,
+        "share_of_events": 0.14665216715861426,
+        "mean_predicted": 0.7542615730932203,
+        "observed_error_share": 0.5360169491525424
+      },
+      {
+        "cut": 0.8,
+        "n_flagged": 394,
+        "share_of_events": 0.061208637564082645,
+        "mean_predicted": 0.9083352487309644,
+        "observed_error_share": 0.5812182741116751
+      }
+    ]
+  },
+  {
+    "model": "preds_cnn",
+    "n": 6023,
+    "prevalence_error": 0.207205711439482,
+    "threshold": 0.5,
+    "balanced_accuracy": 0.6505593871660625,
+    "auroc": 0.7662430359779837,
+    "pr_auc": 0.4904865085557911,
+    "sensitivity": 0.36939102564102566,
+    "specificity": 0.9317277486910994,
+    "false_alarm_rate": 0.06827225130890052,
+    "brier": 0.1387434433879593,
+    "ece": 0.05461477154242072,
+    "confusion": {
+      "tn": 4449,
+      "fp": 326,
+      "fn": 787,
+      "tp": 461
+    },
+    "subset": "quality_ok only",
+    "coverage": 0.9356843249961162,
+    "bal_acc_ci95_by_subject": [
+      0.5697287996227457,
+      0.7183685138086779
+    ],
+    "auroc_ci95_by_subject": [
+      0.7047285458104612,
+      0.8306808830673432
+    ],
+    "auroc_perm_p": 0.000999000999000999,
+    "n_missing_predictions": 0,
+    "any_live": false,
+    "per_subject": {
+      "s01": {
+        "n": 1044,
+        "prevalence_error": 0.22509578544061304,
+        "auroc": 0.8685427241406518,
+        "balanced_accuracy": 0.7315598453567578,
+        "sensitivity": 0.5063829787234042,
+        "specificity": 0.9567367119901112
+      },
+      "s02": {
+        "n": 1078,
+        "prevalence_error": 0.22448979591836735,
+        "auroc": 0.8191654474277354,
+        "balanced_accuracy": 0.7217268377555459,
+        "sensitivity": 0.5702479338842975,
+        "specificity": 0.8732057416267942
+      },
+      "s03": {
+        "n": 1032,
+        "prevalence_error": 0.1821705426356589,
+        "auroc": 0.7893264091963296,
+        "balanced_accuracy": 0.5,
+        "sensitivity": 0.0,
+        "specificity": 1.0
+      },
+      "s04": {
+        "n": 1041,
+        "prevalence_error": 0.1978866474543708,
+        "auroc": 0.7369600604616011,
+        "balanced_accuracy": 0.513996279286088,
+        "sensitivity": 0.03398058252427184,
+        "specificity": 0.9940119760479041
+      },
+      "s05": {
+        "n": 1123,
+        "prevalence_error": 0.21460373998219057,
+        "auroc": 0.8540449374770656,
+        "balanced_accuracy": 0.7176141549289149,
+        "sensitivity": 0.47717842323651455,
+        "specificity": 0.9580498866213152
+      },
+      "s06": {
+        "n": 705,
+        "prevalence_error": 0.19290780141843972,
+        "auroc": 0.7330972810916985,
+        "balanced_accuracy": 0.675811537268686,
+        "sensitivity": 0.6029411764705882,
+        "specificity": 0.7486818980667839
+      }
+    }
+  },
+  {
+    "model": "preds_cnn_lda_baseline",
+    "n": 6437,
+    "prevalence_error": 0.20537517477085598,
+    "threshold": 0.5,
+    "balanced_accuracy": 0.6233801092275545,
+    "auroc": 0.7519911180518276,
+    "pr_auc": 0.45863445941982983,
+    "sensitivity": 0.29954614220877457,
+    "specificity": 0.9472140762463344,
+    "false_alarm_rate": 0.05278592375366569,
+    "brier": 0.13970632648663725,
+    "ece": 0.04780583439490446,
+    "confusion": {
+      "tn": 4845,
+      "fp": 270,
+      "fn": 926,
+      "tp": 396
+    },
+    "subset": "all events",
+    "coverage": 1.0,
+    "bal_acc_ci95_by_subject": [
+      0.5631081842352176,
+      0.6716518609466031
+    ],
+    "auroc_ci95_by_subject": [
+      0.6996889494589036,
+      0.813247668473269
+    ],
+    "auroc_perm_p": 0.000999000999000999,
+    "n_missing_predictions": 0,
+    "any_live": false,
+    "per_subject": {
+      "s01": {
+        "n": 1044,
+        "prevalence_error": 0.22509578544061304,
+        "auroc": 0.8382031928043553,
+        "balanced_accuracy": 0.6948425952712832,
+        "sensitivity": 0.425531914893617,
+        "specificity": 0.9641532756489494
+      },
+      "s02": {
+        "n": 1080,
+        "prevalence_error": 0.22407407407407406,
+        "auroc": 0.8240941635929703,
+        "balanced_accuracy": 0.6763151146965424,
+        "sensitivity": 0.3884297520661157,
+        "specificity": 0.964200477326969
+      },
+      "s03": {
+        "n": 1036,
+        "prevalence_error": 0.18146718146718147,
+        "auroc": 0.7881372942593335,
+        "balanced_accuracy": 0.5026595744680851,
+        "sensitivity": 0.005319148936170213,
+        "specificity": 1.0
+      },
+      "s04": {
+        "n": 1052,
+        "prevalence_error": 0.2005703422053232,
+        "auroc": 0.70279682842024,
+        "balanced_accuracy": 0.5367171782632952,
+        "sensitivity": 0.08056872037914692,
+        "specificity": 0.9928656361474435
+      },
+      "s05": {
+        "n": 1123,
+        "prevalence_error": 0.21460373998219057,
+        "auroc": 0.8158325570892255,
+        "balanced_accuracy": 0.667242969110189,
+        "sensitivity": 0.3900414937759336,
+        "specificity": 0.9444444444444444
+      },
+      "s06": {
+        "n": 1102,
+        "prevalence_error": 0.18602540834845735,
+        "auroc": 0.7122821328547734,
+        "balanced_accuracy": 0.6325556733828208,
+        "sensitivity": 0.43902439024390244,
+        "specificity": 0.8260869565217391
+      }
+    },
+    "paired_vs_reference": {
+      "reference": "preds_cnn",
+      "auroc": {
+        "metric": "auroc",
+        "diff": -0.003155117620004755,
+        "ci95": [
+          -0.02141763520753076,
+          0.00973004909775052
+        ],
+        "subjects_better": 2,
+        "n_subjects": 6,
+        "per_subject": {
+          "s01": -0.03033953133629652,
+          "s02": 0.0051332373419595845,
+          "s03": -0.0013987856282619004,
+          "s04": -0.02788093614575282,
+          "s05": -0.03821238038784003,
+          "s06": 0.00487804878048792
+        }
+      },
+      "balanced_accuracy": {
+        "metric": "balanced_accuracy",
+        "diff": -0.0251813434723005,
+        "ci95": [
+          -0.04235988116760658,
+          -0.002768345087916013
+        ],
+        "subjects_better": 2,
+        "n_subjects": 6,
+        "per_subject": {
+          "s01": -0.03671725008547455,
+          "s02": -0.04496637014536764,
+          "s03": 0.0026595744680850686,
+          "s04": 0.021327014218009532,
+          "s05": -0.050371185818725905,
+          "s06": -0.03373575876226986
+        }
+      }
+    },
+    "high_score": [
+      {
+        "cut": 0.5,
+        "n_flagged": 666,
+        "share_of_events": 0.10346434674537829,
+        "mean_predicted": 0.6976911711711712,
+        "observed_error_share": 0.5945945945945946
+      },
+      {
+        "cut": 0.8,
+        "n_flagged": 174,
+        "share_of_events": 0.02703122572627,
+        "mean_predicted": 0.8931172586206896,
+        "observed_error_share": 0.603448275862069
+      }
+    ]
+  },
+  {
+    "model": "preds_cnn_lda_baseline",
+    "n": 6023,
+    "prevalence_error": 0.207205711439482,
+    "threshold": 0.5,
+    "balanced_accuracy": 0.6237254161632434,
+    "auroc": 0.7612904416700229,
+    "pr_auc": 0.5037064645106836,
+    "sensitivity": 0.2876602564102564,
+    "specificity": 0.9597905759162304,
+    "false_alarm_rate": 0.04020942408376963,
+    "brier": 0.13473179017783082,
+    "ece": 0.03912252482151751,
+    "confusion": {
+      "tn": 4583,
+      "fp": 192,
+      "fn": 889,
+      "tp": 359
+    },
+    "subset": "quality_ok only",
+    "coverage": 0.9356843249961162,
+    "bal_acc_ci95_by_subject": [
+      0.5607456564301023,
+      0.6739290779696263
+    ],
+    "auroc_ci95_by_subject": [
+      0.7083532333051563,
+      0.8145770122736671
+    ],
+    "auroc_perm_p": 0.000999000999000999,
+    "n_missing_predictions": 0,
+    "any_live": false,
+    "per_subject": {
+      "s01": {
+        "n": 1044,
+        "prevalence_error": 0.22509578544061304,
+        "auroc": 0.8382031928043553,
+        "balanced_accuracy": 0.6948425952712832,
+        "sensitivity": 0.425531914893617,
+        "specificity": 0.9641532756489494
+      },
+      "s02": {
+        "n": 1078,
+        "prevalence_error": 0.22448979591836735,
+        "auroc": 0.8237969077464511,
+        "balanced_accuracy": 0.6762722923010004,
+        "sensitivity": 0.3884297520661157,
+        "specificity": 0.9641148325358851
+      },
+      "s03": {
+        "n": 1032,
+        "prevalence_error": 0.1821705426356589,
+        "auroc": 0.7885764344055662,
+        "balanced_accuracy": 0.5026595744680851,
+        "sensitivity": 0.005319148936170213,
+        "specificity": 1.0
+      },
+      "s04": {
+        "n": 1041,
+        "prevalence_error": 0.1978866474543708,
+        "auroc": 0.7078134992151619,
+        "balanced_accuracy": 0.5352421370850532,
+        "sensitivity": 0.07766990291262135,
+        "specificity": 0.9928143712574851
+      },
+      "s05": {
+        "n": 1123,
+        "prevalence_error": 0.21460373998219057,
+        "auroc": 0.8158325570892255,
+        "balanced_accuracy": 0.667242969110189,
+        "sensitivity": 0.3900414937759336,
+        "specificity": 0.9444444444444444
+      },
+      "s06": {
+        "n": 705,
+        "prevalence_error": 0.19290780141843972,
+        "auroc": 0.7346996795203142,
+        "balanced_accuracy": 0.6299881112374651,
+        "sensitivity": 0.39705882352941174,
+        "specificity": 0.8629173989455184
+      }
+    }
+  },
+  {
+    "model": "preds_alt",
+    "n": 6437,
+    "prevalence_error": 0.20537517477085598,
+    "threshold": 0.5,
+    "balanced_accuracy": 0.6743613973910202,
+    "auroc": 0.7781441371895718,
+    "pr_auc": 0.512504392711344,
+    "sensitivity": 0.4236006051437216,
+    "specificity": 0.9251221896383187,
+    "false_alarm_rate": 0.07487781036168133,
+    "brier": 0.13477482872801494,
+    "ece": 0.06019344601522449,
+    "confusion": {
+      "tn": 4732,
+      "fp": 383,
+      "fn": 762,
+      "tp": 560
+    },
+    "subset": "all events",
+    "coverage": 1.0,
+    "bal_acc_ci95_by_subject": [
+      0.5977133353350608,
+      0.7343778688293768
+    ],
+    "auroc_ci95_by_subject": [
+      0.7238738400472027,
+      0.848357555952545
+    ],
+    "auroc_perm_p": 0.000999000999000999,
+    "n_missing_predictions": 0,
+    "any_live": false,
+    "per_subject": {
+      "s01": {
+        "n": 1044,
+        "prevalence_error": 0.22509578544061304,
+        "auroc": 0.9146542881939879,
+        "balanced_accuracy": 0.7948425952712832,
+        "sensitivity": 0.625531914893617,
+        "specificity": 0.9641532756489494
+      },
+      "s02": {
+        "n": 1080,
+        "prevalence_error": 0.22407407407407406,
+        "auroc": 0.8298339217736048,
+        "balanced_accuracy": 0.730320124657291,
+        "sensitivity": 0.5537190082644629,
+        "specificity": 0.9069212410501193
+      },
+      "s03": {
+        "n": 1036,
+        "prevalence_error": 0.18146718146718147,
+        "auroc": 0.8714936270574066,
+        "balanced_accuracy": 0.6007752910477719,
+        "sensitivity": 0.2074468085106383,
+        "specificity": 0.9941037735849056
+      },
+      "s04": {
+        "n": 1052,
+        "prevalence_error": 0.2005703422053232,
+        "auroc": 0.7483925139897775,
+        "balanced_accuracy": 0.5284275659196059,
+        "sensitivity": 0.061611374407582936,
+        "specificity": 0.995243757431629
+      },
+      "s05": {
+        "n": 1123,
+        "prevalence_error": 0.21460373998219057,
+        "auroc": 0.850721201343608,
+        "balanced_accuracy": 0.7085673826930495,
+        "sensitivity": 0.45228215767634855,
+        "specificity": 0.9648526077097506
+      },
+      "s06": {
+        "n": 1102,
+        "prevalence_error": 0.18602540834845735,
+        "auroc": 0.7199064632786796,
+        "balanced_accuracy": 0.6562552682383012,
+        "sensitivity": 0.5756097560975609,
+        "specificity": 0.7369007803790413
+      }
+    },
+    "paired_vs_reference": {
+      "reference": "preds_cnn",
+      "auroc": {
+        "metric": "auroc",
+        "diff": 0.022997901517739394,
+        "ci95": [
+          0.0026981412475992617,
+          0.04762502055093509
+        ],
+        "subjects_better": 5,
+        "n_subjects": 6,
+        "per_subject": {
+          "s01": 0.04611156405333605,
+          "s02": 0.010872995522594131,
+          "s03": 0.08195754716981118,
+          "s04": 0.017714749423784593,
+          "s05": -0.0033237361334576,
+          "s06": 0.01250237920439412
+        }
+      },
+      "balanced_accuracy": {
+        "metric": "balanced_accuracy",
+        "diff": 0.0257999446911652,
+        "ci95": [
+          -0.0020297708572473453,
+          0.05745834383344678
+        ],
+        "subjects_better": 4,
+        "n_subjects": 6,
+        "per_subject": {
+          "s01": 0.06328274991452543,
+          "s02": 0.009038639815381,
+          "s03": 0.10077529104777194,
+          "s04": 0.013037401874320231,
+          "s05": -0.009046772235865363,
+          "s06": -0.01003616390678952
+        }
+      }
+    },
+    "high_score": [
+      {
+        "cut": 0.5,
+        "n_flagged": 943,
+        "share_of_events": 0.1464968152866242,
+        "mean_predicted": 0.7571576139978792,
+        "observed_error_share": 0.5938494167550371
+      },
+      {
+        "cut": 0.8,
+        "n_flagged": 409,
+        "share_of_events": 0.0635389156439335,
+        "mean_predicted": 0.9081137457212716,
+        "observed_error_share": 0.6601466992665037
+      }
+    ]
+  },
+  {
+    "model": "preds_alt",
+    "n": 6023,
+    "prevalence_error": 0.207205711439482,
+    "threshold": 0.5,
+    "balanced_accuracy": 0.6791687642636596,
+    "auroc": 0.786717260706135,
+    "pr_auc": 0.5542323738812421,
+    "sensitivity": 0.41907051282051283,
+    "specificity": 0.9392670157068063,
+    "false_alarm_rate": 0.060732984293193716,
+    "brier": 0.12806213446179163,
+    "ece": 0.051433977585920644,
+    "confusion": {
+      "tn": 4485,
+      "fp": 290,
+      "fn": 725,
+      "tp": 523
+    },
+    "subset": "quality_ok only",
+    "coverage": 0.9356843249961162,
+    "bal_acc_ci95_by_subject": [
+      0.5989119049108006,
+      0.7414692649491599
+    ],
+    "auroc_ci95_by_subject": [
+      0.7338965531864468,
+      0.8542736943797204
+    ],
+    "auroc_perm_p": 0.000999000999000999,
+    "n_missing_predictions": 0,
+    "any_live": false,
+    "per_subject": {
+      "s01": {
+        "n": 1044,
+        "prevalence_error": 0.22509578544061304,
+        "auroc": 0.9146542881939879,
+        "balanced_accuracy": 0.7948425952712832,
+        "sensitivity": 0.625531914893617,
+        "specificity": 0.9641532756489494
+      },
+      "s02": {
+        "n": 1078,
+        "prevalence_error": 0.22448979591836735,
+        "auroc": 0.8300051405749536,
+        "balanced_accuracy": 0.7302087864288822,
+        "sensitivity": 0.5537190082644629,
+        "specificity": 0.9066985645933014
+      },
+      "s03": {
+        "n": 1032,
+        "prevalence_error": 0.1821705426356589,
+        "auroc": 0.8722080770394273,
+        "balanced_accuracy": 0.6007613189472623,
+        "sensitivity": 0.2074468085106383,
+        "specificity": 0.9940758293838863
+      },
+      "s04": {
+        "n": 1041,
+        "prevalence_error": 0.1978866474543708,
+        "auroc": 0.751595837451311,
+        "balanced_accuracy": 0.5297569908726237,
+        "sensitivity": 0.06310679611650485,
+        "specificity": 0.9964071856287425
+      },
+      "s05": {
+        "n": 1123,
+        "prevalence_error": 0.21460373998219057,
+        "auroc": 0.850721201343608,
+        "balanced_accuracy": 0.7085673826930495,
+        "sensitivity": 0.45228215767634855,
+        "specificity": 0.9648526077097506
+      },
+      "s06": {
+        "n": 705,
+        "prevalence_error": 0.19290780141843972,
+        "auroc": 0.7324253075571178,
+        "balanced_accuracy": 0.6712563320583067,
+        "sensitivity": 0.5955882352941176,
+        "specificity": 0.7469244288224957
+      }
+    }
+  }
+]

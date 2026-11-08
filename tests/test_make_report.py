@@ -19,6 +19,19 @@ def test_fixture_report_runs(fixture_dir):
     assert m["n"] == len(labels) and m["n_missing_predictions"] == 0
 
 
+def test_quality_ok_only_scores_subset_and_reports_coverage():
+    labels = _labels()
+    preds = _preds(sorted(labels))
+    for i, k in enumerate(sorted(preds)):
+        preds[k]["quality_ok"] = i % 5 != 0                       # 4 of 20 abstain
+        preds[k]["prob_perceived_problem"] = 0.9 if labels[k][1] else 0.1
+    m_all = evaluate(labels, preds)
+    m_ok = evaluate(labels, preds, quality_ok_only=True)
+    assert (m_all["n"], m_all["coverage"]) == (20, 1.0)
+    assert (m_ok["n"], m_ok["coverage"]) == (16, 0.8)              # guard passed on all 20; 16 scored
+    assert m_ok["subset"] == "quality_ok only" and set(m_ok["per_subject"]) == {"s01", "s02"}
+
+
 def test_no_shared_ids_stops_with_examples():
     labels = _labels()
     preds = _preds([f"s01_run0_ev{i}" for i in range(20)])        # someone used their own ID format

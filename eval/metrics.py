@@ -62,12 +62,46 @@ def subject_bootstrap_ci(y_true, prob, subjects, metric="balanced_accuracy", thr
     return float(np.percentile(vals, 2.5)), float(np.percentile(vals, 97.5))
 
 
+def paired_subject_bootstrap_diff(y_true, prob_a, prob_b, subjects, metric="auroc", threshold=0.5,
+                                  n_boot=2000, seed=42) -> dict:
+    """metric(B) - metric(A) on identical events, with a 95% CI from resampling whole SUBJECTS
+    (both models get the same resample, so shared subject difficulty cancels)."""
+    y, a, b, s = (np.asarray(v) for v in (y_true, prob_a, prob_b, subjects))
+    subs = np.unique(s)
+    rng = np.random.default_rng(seed)
+
+    def m(p, idx):
+        return binary_metrics(y[idx], p[idx], threshold)[metric]
+
+    everything = np.arange(len(y))
+    diffs = []
+    for _ in range(n_boot):
+        idx = np.concatenate([np.where(s == x)[0] for x in rng.choice(subs, size=len(subs), replace=True)])
+        if len(np.unique(y[idx])) == 2:
+            diffs.append(m(b, idx) - m(a, idx))
+    per_sub = {str(x): m(b, np.where(s == x)[0]) - m(a, np.where(s == x)[0]) for x in subs}
+    return {"metric": metric, "diff": float(m(b, everything) - m(a, everything)),
+            "ci95": (float(np.percentile(diffs, 2.5)), float(np.percentile(diffs, 97.5))),
+            "subjects_better": int(sum(v > 0 for v in per_sub.values())), "n_subjects": len(subs),
+            "per_subject": per_sub}
+
+
+def high_score_reliability(y_true, prob, cut=0.8) -> dict:
+    """Of events scored >= cut (what a review policy at that threshold would flag), how many are errors?"""
+    y, p = np.asarray(y_true), np.asarray(prob)
+    sel = p >= cut
+    return {"cut": cut, "n_flagged": int(sel.sum()), "share_of_events": float(sel.mean()),
+            "mean_predicted": float(p[sel].mean()) if sel.any() else float("nan"),
+            "observed_error_share": float(y[sel].mean()) if sel.any() else float("nan")}
+
+
 def label_permutation_pvalue(y_true, prob, metric="auroc", n_perm=1000, seed=42) -> float:
     """Shuffled-label sanity test: how often does a random labelling score as well?"""
     y, p = np.asarray(y_true), np.asarray(prob)
     rng = np.random.default_rng(seed)
-    obs = binary_metrics(y, p)[metric]
-    null = [binary_metrics(rng.permutation(y), p)[metric] for _ in range(n_perm)]
+    score = (lambda yy: roc_auc_score(yy, p)) if metric == "auroc" else (lambda yy: binary_metrics(yy, p)[metric])
+    obs = score(y)
+    null = [score(rng.permutation(y)) for _ in range(n_perm)]
     return float((np.sum(np.asarray(null) >= obs) + 1) / (n_perm + 1))
 
 
