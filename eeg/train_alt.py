@@ -49,7 +49,10 @@ def parse_args(argv=None):
     p.add_argument("--seeds", default="42,43,44", help="TCN seeds (stability check)")
     p.add_argument("--device", default="auto")
     p.add_argument("--max-epochs", type=int, default=150)
-    p.add_argument("--patience", type=int, default=20)
+    p.add_argument("--patience", type=int, default=25)
+    p.add_argument("--tcn-monitor", default="auroc", choices=["auroc", "loss"],
+                   help="TCN early-stopping criterion on the val subject (v1 used 'loss')")
+    p.add_argument("--tcn-lr", type=float, default=3e-4, help="TCN learning rate (v1: 1e-3)")
     p.add_argument("--final-model", default="auto", help="auto|lda|riemann|tcn|none")
     p.add_argument("--l-freq", type=float, default=1.0)
     p.add_argument("--h-freq", type=float, default=10.0)
@@ -148,9 +151,19 @@ def summarise(R):
 
 # --------------------------------------------------------------------------- core
 
+def model_version(name, args) -> str:
+    if name != "tcn":
+        return f"eeg_alt_{name}_v1"
+    if (args.tcn_monitor, args.tcn_lr) == ("auroc", 3e-4):
+        return f"eeg_alt_tcn_{M.TCN_VERSION}"
+    if (args.tcn_monitor, args.tcn_lr) == ("loss", 1e-3):
+        return "eeg_alt_tcn_v1"
+    return f"eeg_alt_tcn_custom_{args.tcn_monitor}_lr{args.tcn_lr:g}"
+
+
 def fit_one(name, seed, Xtr, ytr, Xva, yva, args):
-    kw = dict(max_epochs=args.max_epochs, patience=args.patience, verbose=args.verbose) \
-        if name == "tcn" else {}
+    kw = dict(max_epochs=args.max_epochs, patience=args.patience, verbose=args.verbose,
+              monitor=args.tcn_monitor, lr=args.tcn_lr) if name == "tcn" else {}
     t0 = time.time()
     m = M.build(name, seed=seed, device=args.device, **kw).fit(Xtr, ytr, Xva, yva)
     sv = m.decision(Xva)
@@ -196,7 +209,10 @@ def run_loso(es, model_names, seeds, args):
             fold_log.append({**f, "model": name, "seed": seed, "val_auroc": round(val_auc, 4),
                              "test_auroc": round(_auc(yte, score), 4) if name != "prior" else 0.5,
                              "val_threshold": round(thr, 4), "fit_seconds": round(secs, 1),
-                             **({"best_epoch": m.best_epoch} if name == "tcn" else {})})
+                             **({"best_epoch": m.best_epoch, "n_epochs_run": len(m.history),
+                                 "val_auroc_curve": [h["val_auroc"] for h in m.history],
+                                 "val_loss_curve": [h["val_loss"] for h in m.history]}
+                                if name == "tcn" else {})})
             print(f"   {name:13s} seed={seed:<3d} val_auc={val_auc:.3f} "
                   f"test_auc={fold_log[-1]['test_auroc']:.3f} ({secs:.1f}s)", flush=True)
     results = {}
@@ -224,7 +240,7 @@ def export_final(es, name, args, out_models):
            "preprocessing_version": D.PREPROC_VERSION, "preproc": asdict(cfg)}
     meta = {
         "format": "neural-critic/eeg_alt/v1", "source": "eeg_alt",
-        "model_type": name, "model_version": f"eeg_alt_{name}_v1",
+        "model_type": name, "model_version": model_version(name, args),
         "dataset": "synthetic (SOFTWARE TEST ONLY)" if es.notes.get("synthetic") else D.DATASET,
         "license": D.LICENSE, "synthetic": bool(es.notes.get("synthetic")),
         "label_map": {"0": "correct cursor movement", "1": "erroneous cursor movement"},
@@ -320,6 +336,12 @@ def main(argv=None):
         "dataset": None if args.synthetic else D.DATASET, "license": D.LICENSE,
         "label_map": audit["label_map"], "preprocessing": {**asdict(cfg), "version": D.PREPROC_VERSION},
         "split_spec": D.SPLIT_SPEC, "folds": folds, "selection_rule": "max mean validation AUROC",
+        "model_versions": {n: model_version(n, args) for n in summary if n != "prior"},
+        "tcn_training": {"monitor": args.tcn_monitor, "lr": args.tcn_lr,
+                         "patience": args.patience, "max_epochs": args.max_epochs},
+        "revision_note": "TCN v2 changed after the v1 run (reports/alt_v1/): early stopping on "
+                         "val AUROC + lr 3e-4, motivated only by v1 VALIDATION curves "
+                         "(val BCE minimum at epoch 0-2). LDA/Riemann unchanged.",
         "models": summary, "fold_log": fold_log, "final_model": final,
         "inference_latency": latency, "p5_handover": handover,
         "env": {"python": platform.python_version(), "torch": torch.__version__,
@@ -358,7 +380,7 @@ def write_p5_handover(es, results, final_name, seed, args, out_reports):
                 "event_id": str(R["event_id"][i]), "source": "eeg_alt",
                 "prob_perceived_problem": round(p, 6),
                 "confidence": round(2 * abs(p - 0.5), 6) if q else 0.0,
-                "quality_ok": q, "model_version": f"eeg_alt_{name}_v1_loso",
+                "quality_ok": q, "model_version": f"{model_version(name, args)}_loso",
                 "epoch_start_ms_from_event": tmin_ms, "epoch_end_ms_from_event": tmax_ms,
                 "inference_latency_ms": round(float(R["lat_ms"][i]), 4), "is_live": False}))
         targets = [f"preds_alt_{name}.jsonl"] + (["preds_alt.jsonl"] if name == final_name else [])

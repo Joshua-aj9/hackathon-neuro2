@@ -13,6 +13,7 @@ import torch
 import torch.nn as nn
 from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
 from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import roc_auc_score
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
@@ -161,15 +162,29 @@ class ErrPTCN(nn.Module):
         return self.head((h * w).sum(-1)).squeeze(-1)
 
 
+TCN_VERSION = "v2"
+
+
 class TCNModel:
+    """v2 (default): early stopping on validation AUROC, lr 3e-4.
+    v1 (monitor="loss", lr=1e-3): stopped on validation BCE. In the v1 cross-subject
+    run, val BCE was lowest at epoch 0-2 in most folds, so early stopping returned a
+    nearly untrained net. BCE also penalises the shift in logit scale/offset between
+    subjects, which Platt calibration fixes afterwards anyway; ranking (AUROC) is what
+    the model must get right. Diagnosis used validation data only."""
     name = "tcn"
 
-    def __init__(self, seed=42, device="cpu", max_epochs=150, patience=20, batch_size=64,
-                 lr=1e-3, weight_decay=1e-2, noise_std=0.1, verbose=False, **arch):
+    def __init__(self, seed=42, device="cpu", max_epochs=150, patience=25, batch_size=64,
+                 lr=3e-4, weight_decay=1e-2, noise_std=0.1, monitor="auroc", verbose=False,
+                 **arch):
+        if monitor not in ("auroc", "loss"):
+            raise ValueError("monitor must be 'auroc' or 'loss'")
         self.seed, self.device = seed, device
         self.max_epochs, self.patience, self.batch_size = max_epochs, patience, batch_size
         self.lr, self.wd, self.noise_std, self.verbose, self.arch = lr, weight_decay, \
             noise_std, verbose, arch
+        self.monitor = monitor
+        self.version = TCN_VERSION if (monitor, lr) == ("auroc", 3e-4) else "custom"
 
     def fit(self, X, y, X_val, y_val):
         torch.manual_seed(self.seed)
@@ -203,18 +218,23 @@ class TCNModel:
                 tot += loss.item() * len(b)
             self.net.eval()
             with torch.no_grad():
-                vl = loss_fn(self.net(Xv), yv).item()
-            self.history.append({"epoch": ep, "train_loss": tot / len(Xt), "val_loss": vl})
+                v_logit = self.net(Xv)
+                vl = loss_fn(v_logit, yv).item()
+            v_auc = float(roc_auc_score(y_val, v_logit.cpu().numpy()))
+            self.history.append({"epoch": ep, "train_loss": round(tot / len(Xt), 5),
+                                 "val_loss": round(vl, 5), "val_auroc": round(v_auc, 5)})
             if self.verbose and ep % 10 == 0:
-                print(f"    ep {ep:3d} train {tot / len(Xt):.4f} val {vl:.4f}", flush=True)
-            if vl < best - 1e-4:
-                best, best_state, bad = vl, copy.deepcopy(self.net.state_dict()), 0
+                print(f"    ep {ep:3d} train {tot / len(Xt):.4f} val {vl:.4f} "
+                      f"val_auc {v_auc:.4f}", flush=True)
+            crit = -v_auc if self.monitor == "auroc" else vl      # lower is better
+            if crit < best - 1e-4:
+                best, best_state, bad = crit, copy.deepcopy(self.net.state_dict()), 0
+                self.best_epoch = ep
             else:
                 bad += 1
                 if bad >= self.patience:
                     break
         self.net.load_state_dict(best_state)
-        self.best_epoch = int(np.argmin([h["val_loss"] for h in self.history]))
         self.net.eval()
         return self
 
