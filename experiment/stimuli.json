@@ -1,0 +1,226 @@
+[
+  {
+    "stimulus_id": "math-001",
+    "prompt": "Solve 2x + 3 = 11.",
+    "step_text": "Subtract 3 from both sides to get 2x = 8. Divide by 2 to get x = 4.",
+    "objective_correct": true,
+    "intended_clarity": "clear"
+  },
+  {
+    "stimulus_id": "math-002",
+    "prompt": "Solve 3x + 2 = 17.",
+    "step_text": "Subtract 2 from both sides to get 3x = 15. Divide by 3 to get x = 6.",
+    "objective_correct": false,
+    "intended_clarity": "clear"
+  },
+  {
+    "stimulus_id": "math-003",
+    "prompt": "Solve 4x + 7 = 31.",
+    "step_text": "Scale the difference between the right-hand side and the additive constant by the reciprocal of the coefficient. This gives x = 6.",
+    "objective_correct": true,
+    "intended_clarity": "unclear"
+  },
+  {
+    "stimulus_id": "math-004",
+    "prompt": "Solve 5x + 4 = 39.",
+    "step_text": "Scale the difference between the right-hand side and the additive constant by the reciprocal of the coefficient. This gives x = 8.",
+    "objective_correct": false,
+    "intended_clarity": "unclear"
+  },
+  {
+    "stimulus_id": "math-005",
+    "prompt": "Find 15% of 80.",
+    "step_text": "Convert 15% to 0.15 and multiply it by 80. The result is 12.",
+    "objective_correct": true,
+    "intended_clarity": "clear"
+  },
+  {
+    "stimulus_id": "math-006",
+    "prompt": "Find 15% of 60.",
+    "step_text": "Convert 15% to 0.15 and multiply it by 60. The result is 8.",
+    "objective_correct": false,
+    "intended_clarity": "clear"
+  },
+  {
+    "stimulus_id": "math-007",
+    "prompt": "Find 25% of 36.",
+    "step_text": "Rescale the base quantity by the ratio of the stated percentage to the full scale. This yields 9.",
+    "objective_correct": true,
+    "intended_clarity": "unclear"
+  },
+  {
+    "stimulus_id": "math-008",
+    "prompt": "Find 25% of 48.",
+    "step_text": "Rescale the base quantity by the ratio of the stated percentage to the full scale. This yields 14.",
+    "objective_correct": false,
+    "intended_clarity": "unclear"
+  },
+  {
+    "stimulus_id": "math-009",
+    "prompt": "Find 17 × 19.",
+    "step_text": "Write 17 × 19 as (18 − 1)(18 + 1). The middle terms cancel, giving 18² − 1 = 323.",
+    "objective_correct": true,
+    "intended_clarity": "clear"
+  },
+  {
+    "stimulus_id": "math-010",
+    "prompt": "Find 13 × 15.",
+    "step_text": "Write 13 × 15 as (14 − 1)(14 + 1). The middle terms cancel, giving 14² − 1 = 197.",
+    "objective_correct": false,
+    "intended_clarity": "clear"
+  },
+  {
+    "stimulus_id": "math-011",
+    "prompt": "Find 29 × 31.",
+    "step_text": "Collapse the symmetric offsets around the common midpoint into a difference of squares. The product is 899.",
+    "objective_correct": true,
+    "intended_clarity": "unclear"
+  },
+  {
+    "stimulus_id": "math-012",
+    "prompt": "Find 21 × 23.",
+    "step_text": "Collapse the symmetric offsets around the common midpoint into a difference of squares. The product is 485.",
+    "objective_correct": false,
+    "intended_clarity": "unclear"
+  },
+  {
+    "stimulus_id": "python-001",
+    "prompt": "What does [4, 7, 9][1] return in Python?",
+    "step_text": "Python starts counting indices at zero, so index 1 selects the second item. It returns 7.",
+    "objective_correct": true,
+    "intended_clarity": "clear"
+  },
+  {
+    "stimulus_id": "python-002",
+    "prompt": "What does [2, 5, 8][1] return in Python?",
+    "step_text": "Python starts counting indices at zero, so index 1 selects the second item. It returns 8.",
+    "objective_correct": false,
+    "intended_clarity": "clear"
+  },
+  {
+    "stimulus_id": "python-003",
+    "prompt": "What does [3, 6, 9, 12][-2] return in Python?",
+    "step_text": "Translate the negative subscript to a forward offset by adding the sequence length. The resulting lookup yields 9.",
+    "objective_correct": true,
+    "intended_clarity": "unclear"
+  },
+  {
+    "stimulus_id": "python-004",
+    "prompt": "What does [2, 4, 6, 8][-2] return in Python?",
+    "step_text": "Translate the negative subscript to a forward offset by adding the sequence length. The resulting lookup yields 4.",
+    "objective_correct": false,
+    "intended_clarity": "unclear"
+  },
+  {
+    "stimulus_id": "python-005",
+    "prompt": "What numbers does range(2, 6) produce in Python?",
+    "step_text": "Start at 2 and stop just before 6. The numbers are 2, 3, 4, 5.",
+    "objective_correct": true,
+    "intended_clarity": "clear"
+  },
+  {
+    "stimulus_id": "python-006",
+    "prompt": "What numbers does range(3, 7) produce in Python?",
+    "step_text": "Start at 3 and stop just before 7. The numbers are 3, 4, 5, 6, 7.",
+    "objective_correct": false,
+    "intended_clarity": "clear"
+  },
+  {
+    "stimulus_id": "python-007",
+    "prompt": "What numbers does range(1, 8, 2) produce in Python?",
+    "step_text": "Retain the terms in the progression anchored at the lower bound and truncate at the exclusive endpoint. This gives 1, 3, 5, 7.",
+    "objective_correct": true,
+    "intended_clarity": "unclear"
+  },
+  {
+    "stimulus_id": "python-008",
+    "prompt": "What numbers does range(2, 9, 2) produce in Python?",
+    "step_text": "Retain the terms in the progression anchored at the lower bound and truncate at the exclusive endpoint. This gives 2, 4, 6.",
+    "objective_correct": false,
+    "intended_clarity": "unclear"
+    },
+  {
+    "stimulus_id": "math-013",
+    "prompt": "Find the sum of the integers from 1 to 20.",
+    "step_text": "Pair the first and last numbers, then work inward. Each pair adds to 21. There are 10 pairs, giving 210.",
+    "objective_correct": true,
+    "intended_clarity": "clear"
+  },
+  {
+    "stimulus_id": "math-014",
+    "prompt": "Find the sum of the integers from 1 to 18.",
+    "step_text": "Pair the first and last numbers, then work inward. Each pair adds to 19. There are 9 pairs, giving 161.",
+    "objective_correct": false,
+    "intended_clarity": "clear"
+  },
+  {
+    "stimulus_id": "math-015",
+    "prompt": "Find the sum of the integers from 1 to 24.",
+    "step_text": "Use complementary pairing to reduce the sequence to 12 equal contributions of 25, yielding an aggregate of 300.",
+    "objective_correct": true,
+    "intended_clarity": "unclear"
+  },
+  {
+    "stimulus_id": "math-016",
+    "prompt": "Find the sum of the integers from 1 to 26.",
+    "step_text": "Use complementary pairing to reduce the sequence to 13 equal contributions of 27, yielding an aggregate of 341.",
+    "objective_correct": false,
+    "intended_clarity": "unclear"
+  },
+  {
+    "stimulus_id": "python-009",
+    "prompt": "What does [2, 5, 8, 11, 14][1:4] return in Python?",
+    "step_text": "Start at index 1 and stop before index 4. The result is [5, 8, 11].",
+    "objective_correct": true,
+    "intended_clarity": "clear"
+  },
+  {
+    "stimulus_id": "python-010",
+    "prompt": "What does [3, 6, 9, 12, 15][1:4] return in Python?",
+    "step_text": "Start at index 1 and stop before index 4. The result is [3, 6, 9].",
+    "objective_correct": false,
+    "intended_clarity": "clear"
+  },
+  {
+    "stimulus_id": "python-011",
+    "prompt": "What does [4, 8, 12, 16, 20][0:3] return in Python?",
+    "step_text": "Extract the subsequence defined by the inclusive lower bound and exclusive upper bound, yielding [4, 8, 12].",
+    "objective_correct": true,
+    "intended_clarity": "unclear"
+  },
+  {
+    "stimulus_id": "python-012",
+    "prompt": "What does [5, 10, 15, 20, 25][0:3] return in Python?",
+    "step_text": "Extract the subsequence defined by the inclusive lower bound and exclusive upper bound, yielding [10, 15, 20].",
+    "objective_correct": false,
+    "intended_clarity": "unclear"
+   },
+  {
+    "stimulus_id": "math-017",
+    "prompt": "Roll two fair dice. What is the chance of getting at least one six?",
+    "step_text": "The chance neither die shows six is 25/36. Subtract that from 1 to get 11/36.",
+    "objective_correct": true,
+    "intended_clarity": "clear"
+  },
+  {
+    "stimulus_id": "math-018",
+    "prompt": "Roll two fair dice. What is the chance of getting at least one five?",
+    "step_text": "Each die has a 1/6 chance of showing five. Add the two chances to get 1/3.",
+    "objective_correct": false,
+    "intended_clarity": "clear"
+  },
+  {
+    "stimulus_id": "math-019",
+    "prompt": "Flip three fair coins. What is the chance of getting at least one head?",
+    "step_text": "Take the complement of the joint all-tails event. This yields 1 − (1/2)³ = 7/8.",
+    "objective_correct": true,
+    "intended_clarity": "unclear"
+  },
+  {
+    "stimulus_id": "math-020",
+    "prompt": "Flip three fair coins. What is the chance of getting at least one tail?",
+    "step_text": "Take the complement of the joint all-heads event. This yields 1 − (1/2)³ = 5/8.",
+    "objective_correct": false,
+    "intended_clarity": "unclear"
+  }
+]

@@ -1,0 +1,6 @@
+{"event_id": "bad-epoch-before-stimulus", "source": "synthetic_fixture", "stimulus_onset_ms": 10000, "epoch_start_ms": 9800, "epoch_end_ms": 10400, "rating_time_ms": 12000}
+{"event_id": "bad-rating-inside-epoch", "source": "synthetic_fixture", "stimulus_onset_utc": "2026-11-07T12:00:00.100Z", "epoch_start_ms_from_event": 0, "epoch_end_ms_from_event": 600, "rating_time_utc": "2026-11-07T12:00:00.400Z"}
+{"step_id": "bad-decision-before-epoch-end", "policy_action": "review", "revision_text": "x", "stimulus_onset_ms": 20000, "epoch_start_ms_from_event": 0, "epoch_end_ms_from_event": 600, "decision_time_ms": 20300, "revision_time_ms": 21000}
+{"step_id": "bad-revision-before-decision", "policy_action": "review", "revision_text": "x", "stimulus_onset_ms": 30000, "epoch_start_ms_from_event": 0, "epoch_end_ms_from_event": 600, "decision_time_ms": 30700, "revision_time_ms": 30650}
+{"step_id": "bad-revision-without-review", "policy_action": "continue", "revision_text": "x", "stimulus_onset_ms": 40000, "epoch_start_ms_from_event": 0, "epoch_end_ms_from_event": 600, "decision_time_ms": 40700, "revision_time_ms": 41000}
+{"event_id": "bad-mixed-clocks", "source": "synthetic_fixture", "stimulus_onset_ms": 50000, "rating_time_utc": "2026-11-07T12:00:02.500Z"}
