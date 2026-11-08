@@ -1,0 +1,7 @@
+# Shared split specification (README section 6.6). Agree once; every model uses it.
+seed: 42
+primary_evaluation: leave_one_subject_out
+within_subject_exploration: grouped_by_trial_or_session
+never_split_across: [same_trial, overlapping_epoch]
+model_selection: training_subjects_only
+held_out_subjects: never_used_for_hyperparameter_tuning
