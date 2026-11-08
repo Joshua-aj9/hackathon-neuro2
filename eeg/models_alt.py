@@ -13,6 +13,7 @@ import torch
 import torch.nn as nn
 from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
 from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import roc_auc_score
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
@@ -39,6 +40,36 @@ class Standardiser:
         s.mean_ = np.asarray(st["mean"], np.float32)[None, :, None]
         s.std_ = np.asarray(st["std"], np.float32)[None, :, None]
         return s
+
+
+def euclidean_whitener(X, rel_eps: float = 1e-6) -> np.ndarray:
+    """Euclidean alignment (He & Wu 2019): R^-1/2 of one subject's mean spatial covariance.
+
+    Computed from that subject's UNLABELLED epochs only (labels never used). For a new
+    user this needs a short unlabelled calibration recording. Pseudo-inverse square
+    root: common-average referencing makes R rank C-1, so ~zero eigen-directions are
+    dropped instead of being blown up.
+    """
+    X = np.asarray(X, np.float64)
+    R = np.einsum("nct,ndt->cd", X, X) / (X.shape[0] * X.shape[2])
+    w, V = np.linalg.eigh(R)
+    inv_sqrt = np.zeros_like(w)
+    keep = w > rel_eps * w.max()
+    inv_sqrt[keep] = 1.0 / np.sqrt(w[keep])
+    return ((V * inv_sqrt) @ V.T).astype(np.float32)
+
+
+def apply_whitener(W, X) -> np.ndarray:
+    return np.einsum("cd,ndt->nct", np.asarray(W, np.float32), np.asarray(X, np.float32)).astype(np.float32)
+
+
+def align_per_subject(X, subjects) -> np.ndarray:
+    """Whiten each subject with its own unlabelled reference matrix."""
+    out = np.empty_like(X, dtype=np.float32)
+    for s in np.unique(subjects):
+        m = subjects == s
+        out[m] = apply_whitener(euclidean_whitener(X[m]), X[m])
+    return out
 
 
 class PlattCalibrator:
@@ -161,15 +192,29 @@ class ErrPTCN(nn.Module):
         return self.head((h * w).sum(-1)).squeeze(-1)
 
 
+TCN_VERSION = "v2"
+
+
 class TCNModel:
+    """v2 (default): early stopping on validation AUROC, lr 3e-4.
+    v1 (monitor="loss", lr=1e-3): stopped on validation BCE. In the v1 cross-subject
+    run, val BCE was lowest at epoch 0-2 in most folds, so early stopping returned a
+    nearly untrained net. BCE also penalises the shift in logit scale/offset between
+    subjects, which Platt calibration fixes afterwards anyway; ranking (AUROC) is what
+    the model must get right. Diagnosis used validation data only."""
     name = "tcn"
 
-    def __init__(self, seed=42, device="cpu", max_epochs=150, patience=20, batch_size=64,
-                 lr=1e-3, weight_decay=1e-2, noise_std=0.1, verbose=False, **arch):
+    def __init__(self, seed=42, device="cpu", max_epochs=150, patience=25, batch_size=64,
+                 lr=3e-4, weight_decay=1e-2, noise_std=0.1, monitor="auroc", verbose=False,
+                 **arch):
+        if monitor not in ("auroc", "loss"):
+            raise ValueError("monitor must be 'auroc' or 'loss'")
         self.seed, self.device = seed, device
         self.max_epochs, self.patience, self.batch_size = max_epochs, patience, batch_size
         self.lr, self.wd, self.noise_std, self.verbose, self.arch = lr, weight_decay, \
             noise_std, verbose, arch
+        self.monitor = monitor
+        self.version = TCN_VERSION if (monitor, lr) == ("auroc", 3e-4) else "custom"
 
     def fit(self, X, y, X_val, y_val):
         torch.manual_seed(self.seed)
@@ -203,18 +248,23 @@ class TCNModel:
                 tot += loss.item() * len(b)
             self.net.eval()
             with torch.no_grad():
-                vl = loss_fn(self.net(Xv), yv).item()
-            self.history.append({"epoch": ep, "train_loss": tot / len(Xt), "val_loss": vl})
+                v_logit = self.net(Xv)
+                vl = loss_fn(v_logit, yv).item()
+            v_auc = float(roc_auc_score(y_val, v_logit.cpu().numpy()))
+            self.history.append({"epoch": ep, "train_loss": round(tot / len(Xt), 5),
+                                 "val_loss": round(vl, 5), "val_auroc": round(v_auc, 5)})
             if self.verbose and ep % 10 == 0:
-                print(f"    ep {ep:3d} train {tot / len(Xt):.4f} val {vl:.4f}", flush=True)
-            if vl < best - 1e-4:
-                best, best_state, bad = vl, copy.deepcopy(self.net.state_dict()), 0
+                print(f"    ep {ep:3d} train {tot / len(Xt):.4f} val {vl:.4f} "
+                      f"val_auc {v_auc:.4f}", flush=True)
+            crit = -v_auc if self.monitor == "auroc" else vl      # lower is better
+            if crit < best - 1e-4:
+                best, best_state, bad = crit, copy.deepcopy(self.net.state_dict()), 0
+                self.best_epoch = ep
             else:
                 bad += 1
                 if bad >= self.patience:
                     break
         self.net.load_state_dict(best_state)
-        self.best_epoch = int(np.argmin([h["val_loss"] for h in self.history]))
         self.net.eval()
         return self
 
@@ -224,6 +274,29 @@ class TCNModel:
         out = [self.net(torch.from_numpy(X[i:i + 512]).to(self.device)).cpu().numpy()
                for i in range(0, len(X), 512)]
         return np.concatenate(out)
+
+
+class TCNEnsemble:
+    """Average of raw TCN logits over several seeds (calibrated afterwards like any model).
+    No seed is picked by its score, so this is not selection on test data."""
+    name = "tcn_ens"
+
+    def __init__(self, seeds=(42, 43, 44), device="cpu", **kw):
+        self.seeds, self.device, self.kw = [int(s) for s in seeds], device, kw
+
+    @classmethod
+    def from_members(cls, members):
+        ens = cls(seeds=[m.seed for m in members])
+        ens.members = list(members)
+        return ens
+
+    def fit(self, X, y, X_val, y_val):
+        self.members = [TCNModel(seed=s, device=self.device, **self.kw).fit(X, y, X_val, y_val)
+                        for s in self.seeds]
+        return self
+
+    def decision(self, X):
+        return np.mean([m.decision(X) for m in self.members], axis=0)
 
 
 def build(name, seed=42, device="cpu", **kw):
@@ -236,7 +309,10 @@ def build(name, seed=42, device="cpu", **kw):
     if name == "riemann":
         return RiemannBaseline(seed=seed)
     if name == "tcn":
+        kw.pop("seeds", None)
         return TCNModel(seed=seed, device=device, **kw)
+    if name == "tcn_ens":
+        return TCNEnsemble(device=device, **kw)
     raise ValueError(name)
 
 
