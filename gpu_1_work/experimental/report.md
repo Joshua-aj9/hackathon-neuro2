@@ -60,6 +60,39 @@ Each cell is **TN / FP / FN / TP** (correct=negative; error=positive). The selec
 | xgb_depth4 | 3311 / 154 / 39 / 837 | 800 / 41 / 169 / 42 | 540 / 301 / 60 / 151 |
 | xgb_depth3_low_lr | 3282 / 183 / 42 / 834 | 802 / 39 / 164 / 47 | 634 / 207 / 81 / 130 |
 
+## Multi-seed channel ZCA whitening
+
+Seeds: [11, 23, 42, 73, 101]. Same train/validation-only split as above; the excluded test subject was not loaded. The baseline uses the existing train-fitted per-channel standardiser. The ZCA condition fits a channel mean and covariance inverse-square-root on training epochs only, transforms train and validation, then applies the model's same train-fitted per-channel standardiser.
+
+Whitening diagnostics on training inputs: mean absolute off-diagonal channel correlation 0.4713 before vs 0.0159 after ZCA; maximum absolute deviation of whitened channel standard deviations from 1 is 0.007846.
+
+| input transform | train AUROC mean±SD | val AUROC mean±SD | val PR-AUC mean±SD | val BA @0.5 mean±SD | val BA @selected threshold mean±SD | best epoch range |
+|---|---:|---:|---:|---:|---:|---:|
+| baseline_standardisation | 0.813±0.022 | 0.688±0.019 | 0.379±0.029 | 0.627±0.012 | 0.654±0.015 | 2–4 |
+| channel_zca_then_standardisation | 0.763±0.069 | 0.606±0.043 | 0.282±0.042 | 0.580±0.026 | 0.591±0.028 | 1–4 |
+
+Paired seed-to-seed validation AUROC difference (ZCA minus baseline): mean -0.082, SD 0.035, range [-0.132, -0.039]. This summarizes training-seed variation on the same validation participant; it is not a significance test or an independent sample of participants. ZCA lowered validation AUROC in all five seed-paired runs, so it did not improve this validation result despite decorrelating the training channels.
+
+### Per-seed confusion counts
+
+Counts are TN / FP / FN / TP; positive means error. Selected thresholds were chosen on validation labels.
+
+| transform | seed | train @0.5 | validation @0.5 | validation @selected threshold |
+|---|---:|---:|---:|---:|
+| baseline_standardisation | 11 | 2312 / 1153 / 166 / 710 | 655 / 186 / 107 / 104 | 512 / 329 / 56 / 155 |
+| baseline_standardisation | 23 | 2516 / 949 / 183 / 693 | 746 / 95 / 137 / 74 | 614 / 227 / 91 / 120 |
+| baseline_standardisation | 42 | 2344 / 1121 / 169 / 707 | 685 / 156 / 111 / 100 | 616 / 225 / 89 / 122 |
+| baseline_standardisation | 73 | 2177 / 1288 / 211 / 665 | 632 / 209 / 112 / 99 | 514 / 327 / 75 / 136 |
+| baseline_standardisation | 101 | 2368 / 1097 / 176 / 700 | 693 / 148 / 120 / 91 | 569 / 272 / 73 / 138 |
+| channel_zca_then_standardisation | 11 | 2322 / 1143 / 175 / 701 | 576 / 265 / 94 / 117 | 549 / 292 / 82 / 129 |
+| channel_zca_then_standardisation | 23 | 2453 / 1012 / 248 / 628 | 646 / 195 / 139 / 72 | 612 / 229 / 124 / 87 |
+| channel_zca_then_standardisation | 42 | 2329 / 1136 / 194 / 682 | 584 / 257 / 103 / 108 | 570 / 271 / 93 / 118 |
+| channel_zca_then_standardisation | 73 | 2230 / 1235 / 216 / 660 | 558 / 283 / 112 / 99 | 622 / 219 / 125 / 86 |
+| channel_zca_then_standardisation | 101 | 2165 / 1300 / 380 / 496 | 551 / 290 / 114 / 97 | 559 / 282 / 114 / 97 |
+
+These runs repeat stochastic training only; all seeds see the same fixed validation subject. They do not establish generalisation to other subjects. No test data/results were accessed.
+
+
 ## Findings and limits
 
 Best preprocessing variant was **sample_128hz** at validation AUROC 0.715 versus 0.705 for the current setup. Best additional EEGNet setting was **smaller_lr_more_regularization** at 0.714. Best XGBoost setting, **xgb_depth3_low_lr**, reached validation AUROC 0.732 but training AUROC was 0.988, a large generalisation gap.

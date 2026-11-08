@@ -94,10 +94,10 @@ def eval_eegnet(net, X, y, standardiser):
     return score, metrics(y, score, probability=prob)
 
 
-def fit_eegnet(name, X_train, y_train, X_val, y_val, params):
-    torch.manual_seed(SEED)
-    torch.cuda.manual_seed_all(SEED) if torch.cuda.is_available() else None
-    rng = np.random.default_rng(SEED)
+def fit_eegnet(name, X_train, y_train, X_val, y_val, params, seed=SEED):
+    torch.manual_seed(seed)
+    torch.cuda.manual_seed_all(seed) if torch.cuda.is_available() else None
+    rng = np.random.default_rng(seed)
     standardiser = M.Standardiser().fit(X_train)
     x_train = standardiser.transform(X_train)
     x_val = standardiser.transform(X_val)
@@ -159,7 +159,7 @@ def fit_eegnet(name, X_train, y_train, X_val, y_val, params):
     val_prob = 1.0 / (1.0 + np.exp(-np.clip(2.0 * val_score, -40, 40)))
     threshold = choose_val_threshold(y_val, val_prob)
     return {
-        "name": name, "family": "EEGNet", "params": params,
+        "name": name, "family": "EEGNet", "params": params, "seed": int(seed),
         "train": train_m, "validation": val_m,
         "validation_at_selected_threshold": balanced_summary(y_val, val_prob, threshold),
         "best_epoch": best_epoch, "epochs_run": len(history),
@@ -276,7 +276,61 @@ def load_train_val(cfg):
     return es.X[train_mask], es.y[train_mask], es.X[val_mask], es.y[val_mask], es
 
 
-def build_report(results, data_info, environment=None):
+def build_whitening_section(payload):
+    lines = ["", "## Multi-seed channel ZCA whitening", "",
+             f"Seeds: {payload['seeds']}. Same train/validation-only split as above; "
+             "the excluded test subject was not loaded. The baseline uses the existing "
+             "train-fitted per-channel standardiser. The ZCA condition fits a channel mean "
+             "and covariance inverse-square-root on training epochs only, transforms train "
+             "and validation, then applies the model's same train-fitted per-channel standardiser.", "",
+             f"Whitening diagnostics on training inputs: mean absolute off-diagonal channel "
+             f"correlation {payload['diagnostics']['mean_abs_channel_correlation_before']:.4f} "
+             f"before vs {payload['diagnostics']['mean_abs_channel_correlation_after']:.4f} "
+             f"after ZCA; maximum absolute deviation of whitened channel standard deviations "
+             f"from 1 is {payload['diagnostics']['max_abs_channel_std_error_after']:.6f}.", "",
+             "| input transform | train AUROC mean±SD | val AUROC mean±SD | val PR-AUC mean±SD | "
+             "val BA @0.5 mean±SD | val BA @selected threshold mean±SD | best epoch range |",
+             "|---|---:|---:|---:|---:|---:|---:|"]
+    for condition, values in payload["conditions"].items():
+        s = values["summary"]
+        lines.append(f"| {condition} | {s['train_auroc']['mean']:.3f}±{s['train_auroc']['sd']:.3f} | "
+                     f"{s['val_auroc']['mean']:.3f}±{s['val_auroc']['sd']:.3f} | "
+                     f"{s['val_pr_auc']['mean']:.3f}±{s['val_pr_auc']['sd']:.3f} | "
+                     f"{s['val_ba_0_5']['mean']:.3f}±{s['val_ba_0_5']['sd']:.3f} | "
+                     f"{s['val_ba_selected']['mean']:.3f}±{s['val_ba_selected']['sd']:.3f} | "
+                     f"{s['best_epoch_min']}–{s['best_epoch_max']} |")
+    delta = payload["paired_seed_differences"]["validation_auroc_zca_minus_baseline"]
+    lines += ["", f"Paired seed-to-seed validation AUROC difference (ZCA minus baseline): "
+              f"mean {delta['mean']:+.3f}, SD {delta['sd']:.3f}, range "
+              f"[{delta['min']:+.3f}, {delta['max']:+.3f}]. This summarizes training-seed "
+              "variation on the same validation participant; it is not a significance test or "
+              "an independent sample of participants. ZCA lowered validation AUROC in all five "
+              "seed-paired runs, so it did not improve this validation result despite decorrelating "
+              "the training channels.", "",
+              "### Per-seed confusion counts", "",
+              "Counts are TN / FP / FN / TP; positive means error. Selected thresholds were "
+              "chosen on validation labels.", "",
+              "| transform | seed | train @0.5 | validation @0.5 | validation @selected threshold |",
+              "|---|---:|---:|---:|---:|"]
+    for condition, values in payload["conditions"].items():
+        for run in values["runs"]:
+            def fmt(cm):
+                return f"{cm['tn']} / {cm['fp']} / {cm['fn']} / {cm['tp']}"
+            lines.append(f"| {condition} | {run['seed']} | "
+                         f"{fmt(run['train']['confusion_at_0_5'])} | "
+                         f"{fmt(run['validation']['confusion_at_0_5'])} | "
+                         f"{fmt(run['validation_at_selected_threshold']['confusion'])} |")
+    lines += ["", "These runs repeat stochastic training only; all seeds see the same fixed "
+              "validation subject. They do not establish generalisation to other subjects. "
+              "No test data/results were accessed.", ""]
+    return lines
+
+
+def build_report(results, data_info, environment=None, whitening=None):
+    if whitening is None:
+        whitening_path = EXPERIMENT_DIR / "whitening_results.json"
+        if whitening_path.exists():
+            whitening = json.loads(whitening_path.read_text(encoding="utf-8"))
     lines = [
         "# P1 experimental architecture/preprocessing search", "",
         "> **Train/validation only. No test data was loaded, scored, or reported.** "
@@ -360,6 +414,9 @@ def build_report(results, data_info, environment=None):
         selected_cm = r["validation_at_selected_threshold"]["confusion"]
         fmt = lambda cm: f"{cm['tn']} / {cm['fp']} / {cm['fn']} / {cm['tp']}"
         lines.append(f"| {r['name']} | {fmt(train_cm)} | {fmt(val_cm)} | {fmt(selected_cm)} |")
+
+    if whitening:
+        lines.extend(build_whitening_section(whitening))
 
     cnn_rows = [r for r in results if r.get("family") in ("EEGNet", "XGBoost")]
     best_val = max(cnn_rows, key=lambda x: x["validation"]["auroc"])
