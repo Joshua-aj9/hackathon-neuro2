@@ -1,3 +1,43 @@
+# Neural Critic: detecting perceived errors from EEG
+
+Built by a team of five at the Oxford Neurotech Hackathon (7–8 Nov 2026). The original build plan is kept below.
+
+## Results: decoding error-related EEG (P2, alternative decoder)
+
+Public dataset BNCI2015-013 (observed cursor errors, 64 channels, 6 participants). Leave-one-subject-out: each fold holds out one participant for testing; a separate validation participant is used for early stopping, Platt calibration and threshold choice. Model selection uses validation AUROC only.
+
+| Model | Pooled AUROC | Per-participant AUROC | Balanced acc. (val threshold) |
+|---|---|---|---|
+| Class prior | 0.500 | 0.500 | 0.500 |
+| LDA, shuffled labels (control) | 0.503 | 0.510 ± 0.044 | 0.480 |
+| Shrinkage LDA | 0.752 | 0.780 ± 0.054 | 0.689 |
+| Riemannian (xDAWN + tangent space) | 0.753 | 0.770 ± 0.073 | 0.690 |
+| TCN, single model (3 seeds) | 0.766 ± 0.001 | 0.808 ± 0.068 | 0.718 |
+| **TCN, 3-seed ensemble** | **0.778** | **0.823 ± 0.068** | **0.720** |
+
+- The TCN is a dilated temporal convolutional network written in PyTorch (`eeg/models_alt.py`), trained with early stopping on validation AUROC (`eeg/train_alt.py`). CPU inference is about 5 ms per epoch.
+- An 8-channel version (Unicorn headset layout) reaches pooled AUROC 0.763 and has a live Lab Streaming Layer input for the demo (`p4-agent/live_eeg.py`).
+- Full tables, including sensitivity, specificity, PR-AUC, Brier score and ECE: `reports/alt_report.md`, `reports/alt_unicorn8/alt_report.md`.
+- Scope: this shows EEG can flag observed cursor errors in held-out people (H1 below). It does not show transfer to reading AI-generated code or text (H2), or that the feedback improves an agent (H3).
+
+## Who did what
+
+| Part | Owner | Code |
+|---|---|---|
+| P1: EEGNet-style CNN decoder | Conrad (Con-TI) | `eeg/*_cnn.py`, `gpu_1_work/` |
+| P2: alternative decoders (LDA, Riemannian, TCN), 8-channel model, live EEG input | Joshua Ajemiri | `eeg/*_alt.py`, `p4-agent/live_eeg.py` |
+| P3: experiment runner and stimuli | Rashid Binhendi | `experiment/` |
+| P4: agent demo (Streamlit) | Sina Enayati | `p4-agent/` |
+| P5: evaluation, label and leakage checks, model comparison | Kojo Appiah | `eval/`, `tests/` |
+
+## Running
+
+Tests (111 pass on CPU): `python -m pytest -q`. To train the P2 decoders on the real data: `python eeg/train_alt.py` (`eeg/data_alt.py` shows where the dataset is expected).
+
+Trained weights and per-trial predictions are not included: the dataset licence (CC BY-NC-ND 4.0) does not allow redistributing derivatives. Training regenerates them locally.
+
+---
+
 # Neural Critic — Implicit Brain Feedback for AI Agents
 
 > **Hackathon build plan · Team of five · Two GPUs, three CPU-only machines**
